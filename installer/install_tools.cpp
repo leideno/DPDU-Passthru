@@ -295,13 +295,13 @@ namespace
 			return 1;
 		}
 
-		if (!CopyFileW((staging + L"\\driver.dll").c_str(), (std::wstring(kInstallDir) + L"\\driver.dll").c_str(), FALSE) ||
-			!CopyFileW((staging + L"\\ConfigApp.exe").c_str(), (std::wstring(kInstallDir) + L"\\ConfigApp.exe").c_str(), FALSE))
+		if (!CopyFileW((staging + L"\\DPDUPassthru.dll").c_str(), (std::wstring(kInstallDir) + L"\\DPDUPassthru.dll").c_str(), FALSE) ||
+			!CopyFileW((staging + L"\\DPDUConfig.exe").c_str(), (std::wstring(kInstallDir) + L"\\DPDUConfig.exe").c_str(), FALSE))
 		{
-			fwprintf(stderr, L"Error: cannot copy driver.dll or ConfigApp.exe from %s\n", staging.c_str());
+			fwprintf(stderr, L"Error: cannot copy DPDUPassthru.dll or DPDUConfig.exe from %s\n", staging.c_str());
 			return 1;
 		}
-		wprintf(L"Installed driver.dll and ConfigApp.exe to %s\n", kInstallDir);
+		wprintf(L"Installed DPDUPassthru.dll and DPDUConfig.exe to %s\n", kInstallDir);
 
 		int ret = CmdXml(staging + L"\\pdu_api_root.xml", kRootXml);
 		if (ret != 0) return ret;
@@ -333,7 +333,7 @@ namespace
 			wprintf(L"Created default settings: %s\n", kSettingsIni);
 		}
 
-		ret = CmdShortcut(std::wstring(kInstallDir) + L"\\ConfigApp.exe", kShortcutName);
+		ret = CmdShortcut(std::wstring(kInstallDir) + L"\\DPDUConfig.exe", kShortcutName);
 		if (ret != 0) return ret;
 
 		wprintf(L"Install complete!\n");
@@ -361,8 +361,8 @@ namespace
 			wprintf(L"Backed up and updated %s\n", backup.c_str());
 		}
 
-		DeleteFileW((std::wstring(kInstallDir) + L"\\driver.dll").c_str());
-		DeleteFileW((std::wstring(kInstallDir) + L"\\ConfigApp.exe").c_str());
+		DeleteFileW((std::wstring(kInstallDir) + L"\\DPDUPassthru.dll").c_str());
+		DeleteFileW((std::wstring(kInstallDir) + L"\\DPDUConfig.exe").c_str());
 		DeleteFileW((std::wstring(kInstallDir) + L"\\install_tools.exe").c_str());
 		RemoveDirectoryW(kInstallDir);
 

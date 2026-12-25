@@ -17,7 +17,7 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(WARNING "Building a 64-bit DLL; Tech2Win requires a 32-bit (Win32) build.")
 endif()
 
-set(BUILD_VERSION "${DPDU_BUILD_VERSION}" CACHE STRING "Version string embedded in driver.dll")
+set(BUILD_VERSION "${DPDU_BUILD_VERSION}" CACHE STRING "Version string embedded in DPDUPassthru.dll")
 if(NOT BUILD_VERSION)
     find_package(Git QUIET)
     if(GIT_FOUND)
@@ -52,7 +52,7 @@ target_compile_definitions(driver PRIVATE ${DRIVER_DEFINITIONS})
 target_link_libraries(driver PRIVATE gdi32 comdlg32)
 set_target_properties(driver PROPERTIES
     PREFIX ""
-    OUTPUT_NAME "driver"
+    OUTPUT_NAME "DPDUPassthru"
     SUFFIX ".dll"
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 
@@ -69,14 +69,16 @@ else()
         -static -static-libgcc -static-libstdc++)
 endif()
 
-option(BUILD_CONFIG_TOOL "Build the settings configuration utility (ConfigApp.exe)" ON)
+option(BUILD_CONFIG_TOOL "Build the settings configuration utility (DPDUConfig.exe)" ON)
 if(WIN32 AND BUILD_CONFIG_TOOL)
     add_executable(ConfigApp WIN32
         driver/driver-config-tool/ConfigApp.cpp
         driver/driver-config-tool/ConfigApp.rc)
     target_compile_definitions(ConfigApp PRIVATE ${DRIVER_DEFINITIONS})
     target_link_libraries(ConfigApp PRIVATE comctl32)
-    set_target_properties(ConfigApp PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+    set_target_properties(ConfigApp PROPERTIES
+        OUTPUT_NAME "DPDUConfig"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
     if(NOT MSVC)
         target_link_options(ConfigApp PRIVATE
             -municode -static -static-libgcc -static-libstdc++)

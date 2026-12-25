@@ -625,7 +625,7 @@ void DebugWindow::AppendLog(const std::string& message)
 		}
 		g_records.push_back(TraceRecord{ timestamp, level, text });
 
-		// Errors get a red X, warnings a yellow/orange check; other lines are plain.
+		// Errors get a red X, warnings an orange asterisk; other lines are plain.
 		std::wstring prefix;
 		COLORREF color = RGB(0, 0, 0);
 		if (level == "ERROR")
@@ -635,7 +635,7 @@ void DebugWindow::AppendLog(const std::string& message)
 		}
 		else if (level == "WARN")
 		{
-			prefix = L"\u2713 ";
+			prefix = L"* ";
 			color = RGB(205, 130, 0);
 		}
 

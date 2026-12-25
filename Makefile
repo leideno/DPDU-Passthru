@@ -1,13 +1,13 @@
 # Build the D-PDU-to-J2534 shim with MinGW-w64 (no Visual Studio required).
 #
 # Tech2Win and J2534 interfaces are 32-bit, so the default target is a 32-bit
-# driver.dll. Install MinGW-w64 i686 (e.g. MSYS2 MINGW32) and run `make`.
+# DPDUPassthru.dll. Install MinGW-w64 i686 (e.g. MSYS2 MINGW32) and run `make`.
 # Override with `make ARCH=64` to build a 64-bit DLL for testing only.
 #
 # Targets:
-#   make            build build/driver.dll
+#   make            build build/DPDUPassthru.dll
 #   make test       build and run the unit tests
-#   make install    copy build/driver.dll into installer/
+#   make install    copy build/DPDUPassthru.dll into installer/
 #   make clean      remove build artifacts
 
 CXX ?= g++
@@ -34,9 +34,9 @@ TEST_SRCS := $(filter-out driver/pch.cpp,$(wildcard driver/*.cpp driver/tests/*.
 DLL_OBJS := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(DLL_SRCS))
 TEST_OBJS := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(TEST_SRCS))
 
-TARGET := $(BUILD_DIR)/driver.dll
+TARGET := $(BUILD_DIR)/DPDUPassthru.dll
 TEST_TARGET := $(BUILD_DIR)/protocol_tests.exe
-CONFIG_TARGET := $(BUILD_DIR)/ConfigApp.exe
+CONFIG_TARGET := $(BUILD_DIR)/DPDUConfig.exe
 CONFIG_SRCS := driver/driver-config-tool/ConfigApp.cpp
 CONFIG_RC := driver/driver-config-tool/ConfigApp.rc
 TOOLS_TARGET := $(BUILD_DIR)/install_tools.exe
@@ -50,8 +50,8 @@ INSTALL_DIR_WIN := $(shell cygpath -ws installer 2>/dev/null || echo installer)
 all: $(TARGET) $(CONFIG_TARGET) $(TOOLS_TARGET)
 
 stage: $(TARGET) $(CONFIG_TARGET) $(TOOLS_TARGET)
-	cp $(TARGET) installer/driver.dll
-	cp $(CONFIG_TARGET) installer/ConfigApp.exe
+	cp $(TARGET) installer/DPDUPassthru.dll
+	cp $(CONFIG_TARGET) installer/DPDUConfig.exe
 	cp $(TOOLS_TARGET) installer/install_tools.exe
 
 $(BUILD_DIR)/version.h:

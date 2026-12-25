@@ -13,9 +13,9 @@ if errorlevel 1 (
 	exit
 )
 
-xcopy /s/y "driver.dll" "C:\Program Files (x86)\D-PDU Passthru"
+xcopy /s/y "DPDUPassthru.dll" "C:\Program Files (x86)\D-PDU Passthru"
 if errorlevel 1 (
-	echo Error copying driver.dll
+	echo Error copying DPDUPassthru.dll
 	pause
 	exit
 )
