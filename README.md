@@ -51,8 +51,9 @@ Tech2Win and J2534 interfaces are 32-bit.
 2. From the repository root (in the MSYS2 MINGW32 shell):
    * `make` — builds `build/driver.dll` and `build/ConfigApp.exe` (settings editor)
    * `make test` — builds and runs the unit tests
-   * `make install` — copies `build/driver.dll` and `build/ConfigApp.exe` to `installer/`
-3. Install the driver by running `installer/install.bat` (or `installer/install_dev.bat`) as administrator.
+   * `make stage` — copies `build/driver.dll` and `build/ConfigApp.exe` to `installer/` (for packaging)
+   * `make install` — stages the files, then runs the elevated installer (UAC prompt) to install the driver, update the D-PDU root XML with a backup, and create a desktop shortcut to the config tool
+3. Alternatively, run `installer/install.bat` as administrator directly.
 
 CMake is also provided as an alternative:
 `cmake -S . -B build -A Win32 && cmake --build build --config Release` (MSVC Build Tools)

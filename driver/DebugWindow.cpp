@@ -15,6 +15,8 @@
 #include <future>
 #include <memory>
 #include <thread>
+#include <chrono>
+#include <condition_variable>
 #include <fstream>
 #include <vector>
 
@@ -23,6 +25,7 @@ namespace
 	constexpr UINT kDebugTimerId = 1001;
 	constexpr UINT kAppendMessage = WM_APP + 1;
 	constexpr UINT kQuitMessage = WM_APP + 2;
+	constexpr UINT kAutoCloseTimerId = 1002;
 	constexpr int kExportCsvId = 2001;
 	constexpr int kExportJsonId = 2002;
 	constexpr int kClearId = 2003;
@@ -54,6 +57,22 @@ namespace
 	HWND g_editHandle = nullptr;
 	std::thread g_uiThread;
 	HMODULE g_richeditDll = nullptr;
+	bool g_autoClosePending = false;
+	DWORD g_autoCloseDeadline = 0;
+	std::mutex g_uiExitMutex;
+	std::condition_variable g_uiExitCv;
+	bool g_uiThreadRunning = false;
+
+	void AbortAutoClose(HWND hwnd)
+	{
+		if (g_autoClosePending)
+		{
+			g_autoClosePending = false;
+			KillTimer(hwnd, kAutoCloseTimerId);
+			SetWindowTextW(hwnd, L"D-PDU Shim Trace");
+			DebugWindow::AppendLog("[INFO ] Trace auto-close cancelled");
+		}
+	}
 
 	std::wstring ToWide(const std::string& value)
 	{
@@ -350,7 +369,12 @@ namespace
 					HIWORD(lParam) > kToolbarHeight ? HIWORD(lParam) - kToolbarHeight : 0, TRUE);
 			}
 			break;
+		case WM_LBUTTONDOWN:
+		case WM_KEYDOWN:
+			AbortAutoClose(hwnd);
+			break;
 		case WM_COMMAND:
+			AbortAutoClose(hwnd);
 			switch (LOWORD(wParam))
 			{
 			case kExportCsvId:
@@ -385,12 +409,29 @@ namespace
 			{
 				DrainQueue();
 			}
+			else if (wParam == kAutoCloseTimerId && g_autoClosePending)
+			{
+				long remaining = static_cast<long>(g_autoCloseDeadline - GetTickCount()) / 1000;
+				if (remaining <= 0)
+				{
+					g_autoClosePending = false;
+					KillTimer(hwnd, kAutoCloseTimerId);
+					PostQuitMessage(0);
+				}
+				else
+				{
+					std::wstring title = L"D-PDU Shim Trace - closing in " +
+						std::to_wstring(remaining) + L"s (click to keep open)";
+					SetWindowTextW(hwnd, title.c_str());
+				}
+			}
 			return 0;
 		case WM_CLOSE:
 			ShowWindow(hwnd, SW_HIDE);
 			return 0;
 		case WM_DESTROY:
 			KillTimer(hwnd, kDebugTimerId);
+			KillTimer(hwnd, kAutoCloseTimerId);
 			{
 				std::lock_guard<std::mutex> lock(g_windowMutex);
 				g_windowHandle = nullptr;
@@ -473,26 +514,43 @@ namespace
 			FreeLibrary(g_richeditDll);
 			g_richeditDll = nullptr;
 		}
+		{
+			std::lock_guard<std::mutex> lock(g_uiExitMutex);
+			g_uiThreadRunning = false;
+		}
+		g_uiExitCv.notify_all();
 	}
 }
 
 bool DebugWindow::Create()
 {
 	std::lock_guard<std::mutex> lock(g_lifecycleMutex);
-	if (GetWindow() != nullptr)
+	HWND hwnd = GetWindow();
+	if (hwnd != nullptr)
 	{
-		ShowWindow(GetWindow(), SW_SHOW);
+		AbortAutoClose(hwnd);
+		ShowWindow(hwnd, SW_SHOW);
 		return true;
 	}
 
 	auto ready = std::make_shared<std::promise<bool>>();
 	auto future = ready->get_future();
+	{
+		std::lock_guard<std::mutex> exitLock(g_uiExitMutex);
+		g_uiThreadRunning = true;
+	}
 	g_uiThread = std::thread(WindowThread, ready);
 	if (!future.get())
 	{
 		g_uiThread.join();
+		{
+			std::lock_guard<std::mutex> exitLock(g_uiExitMutex);
+			g_uiThreadRunning = false;
+		}
 		return false;
 	}
+	// Detach so DLL unload/process exit never destroys a joinable std::thread.
+	g_uiThread.detach();
 	return true;
 }
 
@@ -500,14 +558,33 @@ void DebugWindow::Destroy()
 {
 	std::lock_guard<std::mutex> lock(g_lifecycleMutex);
 	HWND hwnd = GetWindow();
-	if (g_uiThread.joinable())
+	g_autoClosePending = false;
+	if (hwnd != nullptr)
 	{
-		if (hwnd != nullptr)
-		{
-			PostMessageW(hwnd, kQuitMessage, 0, 0);
-		}
-		g_uiThread.join();
+		PostMessageW(hwnd, kQuitMessage, 0, 0);
 	}
+	std::unique_lock<std::mutex> exitLock(g_uiExitMutex);
+	g_uiExitCv.wait_for(exitLock, std::chrono::seconds(2), []() { return !g_uiThreadRunning; });
+}
+
+void DebugWindow::ScheduleClose(unsigned int seconds)
+{
+	HWND hwnd = GetWindow();
+	if (hwnd == nullptr)
+	{
+		return;
+	}
+	if (seconds == 0)
+	{
+		Destroy();
+		return;
+	}
+
+	g_autoCloseDeadline = GetTickCount() + seconds * 1000;
+	g_autoClosePending = true;
+	SetTimer(hwnd, kAutoCloseTimerId, 1000, nullptr);
+	AppendLog("[INFO ] Trace window will close in " + std::to_string(seconds) +
+		" seconds; click the window or press a key to keep it open");
 }
 
 void DebugWindow::AppendLog(const std::string& message)

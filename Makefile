@@ -40,9 +40,13 @@ CONFIG_TARGET := $(BUILD_DIR)/ConfigApp.exe
 CONFIG_SRCS := driver/driver-config-tool/ConfigApp.cpp
 CONFIG_RC := driver/driver-config-tool/ConfigApp.rc
 
-.PHONY: all test install clean
+.PHONY: all test stage install clean
 
 all: $(TARGET) $(CONFIG_TARGET)
+
+stage: $(TARGET) $(CONFIG_TARGET)
+	cp $(TARGET) installer/driver.dll
+	cp $(CONFIG_TARGET) installer/ConfigApp.exe
 
 $(BUILD_DIR)/version.h:
 	@mkdir -p $(BUILD_DIR)
@@ -70,9 +74,9 @@ $(CONFIG_TARGET): $(CONFIG_SRCS) $(BUILD_DIR)/ConfigApp.res.o $(BUILD_DIR)/versi
 test: $(TEST_TARGET)
 	$(TEST_TARGET)
 
-install: $(TARGET) $(CONFIG_TARGET)
-	cp $(TARGET) installer/driver.dll
-	cp $(CONFIG_TARGET) installer/ConfigApp.exe
+# Stage release files, then run the elevated installer (UAC prompt).
+install: stage
+	powershell -NoProfile -ExecutionPolicy Bypass -File installer/run_install.ps1
 
 clean:
 	rm -rf $(BUILD_DIR)

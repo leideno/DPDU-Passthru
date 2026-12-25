@@ -1,4 +1,8 @@
 @echo off
+setlocal
+
+set QUIET=0
+if /i "%~1"=="quiet" set QUIET=1
 
 pushd %~dp0
 
@@ -12,33 +16,37 @@ echo "Updating D-PDU API root XML (existing file will be backed up)"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install_xml.ps1"
 if errorlevel 1 (
 	echo Error updating DPDPU XML file
-	pause
-	exit /b 1
+	goto :fail
 )
 
 echo "Copying files"
 xcopy /s/y "driver.dll" "C:\Program Files (x86)\dpdu_j2534"
 if errorlevel 1 (
 	echo Error copying driver.dll
-	pause
-	exit /b 1
+	goto :fail
 )
 
 xcopy /s/y "ConfigApp.exe" "C:\Program Files (x86)\dpdu_j2534"
 if errorlevel 1 (
 	echo Error copying ConfigApp.exe
-	pause
-	exit /b 1
+	goto :fail
 )
 
 if not exist "C:\Users\Public\dpdu_settings.ini" (
 	xcopy /s/y "dpdu_settings.ini" "C:\Users\Public"
 	if errorlevel 1 (
 		echo Error copying dpdu_settings.ini
-		pause
-		exit /b 1
+		goto :fail
 	)
 )
 
+echo "Creating desktop shortcut"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install_shortcut.ps1"
+
 echo Install complete!
-pause
+if "%QUIET%"=="0" pause
+exit /b 0
+
+:fail
+if "%QUIET%"=="0" pause
+exit /b 1
