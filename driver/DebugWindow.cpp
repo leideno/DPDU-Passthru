@@ -223,7 +223,15 @@ namespace
 	std::wstring SaveFilePath(const wchar_t* title, const wchar_t* defaultName, const wchar_t* filter)
 	{
 		wchar_t path[MAX_PATH] = {};
-		wcscpy_s(path, L"C:\\Users\\Public\\");
+		DWORD len = GetEnvironmentVariableW(L"USERPROFILE", path, MAX_PATH);
+		if (len == 0 || len >= MAX_PATH - 20)
+		{
+			wcscpy_s(path, L"C:\\Users\\Public\\");
+		}
+		else
+		{
+			wcscat_s(path, L"\\");
+		}
 		wcscat_s(path, defaultName);
 
 		OPENFILENAMEW ofn = {};

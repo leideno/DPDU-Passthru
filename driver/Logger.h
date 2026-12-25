@@ -22,11 +22,12 @@
 #include <fstream>
 #include <iostream>
 #include <sstream>
+#include <string>
 #include <Windows.h>
 #include <mutex>
 #include <atomic>
 
-#define LOG_FILE "C:\\Users\\Public\\dpdu_activity.log"
+const std::string& LogFilePath();
 
 class Logger
 {

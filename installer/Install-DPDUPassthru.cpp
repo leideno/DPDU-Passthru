@@ -20,7 +20,13 @@ namespace
 	const wchar_t* kInstallDir = L"C:\\Program Files (x86)\\D-PDU Passthru";
 	const wchar_t* kApiDir = L"C:\\Program Files (x86)\\D-PDU API";
 	const wchar_t* kRootXml = L"C:\\Program Files (x86)\\D-PDU API\\pdu_api_root.xml";
-	const wchar_t* kSettingsIni = L"C:\\Users\\Public\\dpdu_settings.ini";
+	std::wstring SettingsIniPath()
+	{
+		wchar_t profile[MAX_PATH] = {};
+		DWORD len = GetEnvironmentVariableW(L"USERPROFILE", profile, MAX_PATH);
+		std::wstring dir = (len > 0 && len < MAX_PATH) ? profile : L"C:\\Users\\Public";
+		return dir + L"\\.config\\DPDUPassthru.ini";
+	}
 	const wchar_t* kShortcutName = L"D-PDU Passthru Config.lnk";
 	const char* kOwnShortName = "DPDU_PASSTHRU";
 
@@ -323,14 +329,17 @@ namespace
 		}
 		wprintf(L"Set registry Root File to %s\n", kRootXml);
 
-		if (GetFileAttributesW(kSettingsIni) == INVALID_FILE_ATTRIBUTES)
+		std::wstring ini = SettingsIniPath();
+		if (GetFileAttributesW(ini.c_str()) == INVALID_FILE_ATTRIBUTES)
 		{
-			if (!CopyFileW((staging + L"\\dpdu_settings.ini").c_str(), kSettingsIni, FALSE))
+			std::wstring iniDir = ini.substr(0, ini.find_last_of(L'\\'));
+			CreateDirectoryW(iniDir.c_str(), nullptr);
+			if (!CopyFileW((staging + L"\\DPDUPassthru.ini").c_str(), ini.c_str(), FALSE))
 			{
-				fwprintf(stderr, L"Error: cannot copy default dpdu_settings.ini\n");
+				fwprintf(stderr, L"Error: cannot copy default DPDUPassthru.ini\n");
 				return 1;
 			}
-			wprintf(L"Created default settings: %s\n", kSettingsIni);
+			wprintf(L"Created default settings: %s\n", ini.c_str());
 		}
 
 		ret = CmdShortcut(std::wstring(kInstallDir) + L"\\DPDUConfig.exe", kShortcutName);
@@ -383,7 +392,7 @@ namespace
 			}
 		}
 
-		wprintf(L"Removal complete! (settings and logs in C:\\Users\\Public were kept)\n");
+		wprintf(L"Removal complete! (settings and logs in %%USERPROFILE%% were kept)\n");
 		return 0;
 	}
 

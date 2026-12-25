@@ -43,7 +43,6 @@ TOOLS_TARGET := $(BUILD_DIR)/Install-DPDUPassthru.exe
 TOOLS_SRC := installer/Install-DPDUPassthru.cpp
 TOOLS_RC := installer/Install-DPDUPassthru.rc
 TOOLS_RES := $(BUILD_DIR)/Install-DPDUPassthru.res.o
-INSTALL_DIR_WIN := $(shell cygpath -ws installer 2>/dev/null || echo installer)
 
 .PHONY: all test stage install clean
 
@@ -87,9 +86,10 @@ $(TOOLS_TARGET): $(TOOLS_SRC) $(TOOLS_RES) $(BUILD_DIR)/version.h
 test: $(TEST_TARGET)
 	$(TEST_TARGET)
 
-# Stage release files, then run the self-elevating installer (UAC prompt).
+# Stage release files, then launch Install-DPDUPassthru.exe (GUI with Install/Remove).
+# Use `make install INSTALL_ARGS=install` for the direct elevated CLI install.
 install: stage
-	$(TOOLS_TARGET) install $(INSTALL_DIR_WIN)
+	./installer/Install-DPDUPassthru.exe $(INSTALL_ARGS)
 
 clean:
 	rm -rf $(BUILD_DIR)

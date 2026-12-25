@@ -25,7 +25,13 @@
 #define IDC_STATIC_TRACE_TIMEOUT        1010
 #define IDC_EDIT_TRACE_TIMEOUT          1011
 
-#define SETTINGS_FILE "C:\\Users\\Public\\dpdu_settings.ini"
+static std::string GetSettingsPath()
+{
+    char profile[MAX_PATH] = {};
+    DWORD len = GetEnvironmentVariableA("USERPROFILE", profile, MAX_PATH);
+    std::string dir = (len > 0 && len < MAX_PATH) ? profile : "C:\\Users\\Public";
+    return dir + "\\.config\\DPDUPassthru.ini";
+}
 
 struct AppSettings
 {
@@ -41,12 +47,13 @@ AppSettings g_settings;
 
 void LoadSettings()
 {
-    g_settings.DisableTesterpresent = GetPrivateProfileIntA("Settings", "DisableTesterpresent", 0, SETTINGS_FILE);
-    g_settings.FixTesterpresentDestination = GetPrivateProfileIntA("Settings", "FixTesterpresentDestination", 0, SETTINGS_FILE);
-    g_settings.AutoRestartComm = GetPrivateProfileIntA("Settings", "AutoRestartComm", 0, SETTINGS_FILE);
-    g_settings.ShowDebugWindow = GetPrivateProfileIntA("Settings", "ShowDebugWindow", 1, SETTINGS_FILE);
-    g_settings.DebugTrafficEnabled = GetPrivateProfileIntA("Settings", "DebugTrafficEnabled", 0, SETTINGS_FILE);
-    g_settings.TraceCloseTimeout = GetPrivateProfileIntA("Settings", "TraceCloseTimeout", 10, SETTINGS_FILE);
+    const std::string path = GetSettingsPath();
+    g_settings.DisableTesterpresent = GetPrivateProfileIntA("Settings", "DisableTesterpresent", 0, path.c_str());
+    g_settings.FixTesterpresentDestination = GetPrivateProfileIntA("Settings", "FixTesterpresentDestination", 0, path.c_str());
+    g_settings.AutoRestartComm = GetPrivateProfileIntA("Settings", "AutoRestartComm", 0, path.c_str());
+    g_settings.ShowDebugWindow = GetPrivateProfileIntA("Settings", "ShowDebugWindow", 1, path.c_str());
+    g_settings.DebugTrafficEnabled = GetPrivateProfileIntA("Settings", "DebugTrafficEnabled", 0, path.c_str());
+    g_settings.TraceCloseTimeout = GetPrivateProfileIntA("Settings", "TraceCloseTimeout", 10, path.c_str());
     if (g_settings.TraceCloseTimeout < 0 || g_settings.TraceCloseTimeout > 3600)
     {
         g_settings.TraceCloseTimeout = 10;
@@ -55,12 +62,16 @@ void LoadSettings()
 
 void SaveSettings()
 {
-    WritePrivateProfileStringA("Settings", "DisableTesterpresent", g_settings.DisableTesterpresent ? "1" : "0", SETTINGS_FILE);
-    WritePrivateProfileStringA("Settings", "FixTesterpresentDestination", g_settings.FixTesterpresentDestination ? "1" : "0", SETTINGS_FILE);
-    WritePrivateProfileStringA("Settings", "AutoRestartComm", g_settings.AutoRestartComm ? "1" : "0", SETTINGS_FILE);
-    WritePrivateProfileStringA("Settings", "ShowDebugWindow", g_settings.ShowDebugWindow ? "1" : "0", SETTINGS_FILE);
-    WritePrivateProfileStringA("Settings", "DebugTrafficEnabled", g_settings.DebugTrafficEnabled ? "1" : "0", SETTINGS_FILE);
-    WritePrivateProfileStringA("Settings", "TraceCloseTimeout", std::to_string(g_settings.TraceCloseTimeout).c_str(), SETTINGS_FILE);
+    const std::string path = GetSettingsPath();
+    std::string dir = path.substr(0, path.find_last_of('\\'));
+    CreateDirectoryA(dir.c_str(), nullptr);
+
+    WritePrivateProfileStringA("Settings", "DisableTesterpresent", g_settings.DisableTesterpresent ? "1" : "0", path.c_str());
+    WritePrivateProfileStringA("Settings", "FixTesterpresentDestination", g_settings.FixTesterpresentDestination ? "1" : "0", path.c_str());
+    WritePrivateProfileStringA("Settings", "AutoRestartComm", g_settings.AutoRestartComm ? "1" : "0", path.c_str());
+    WritePrivateProfileStringA("Settings", "ShowDebugWindow", g_settings.ShowDebugWindow ? "1" : "0", path.c_str());
+    WritePrivateProfileStringA("Settings", "DebugTrafficEnabled", g_settings.DebugTrafficEnabled ? "1" : "0", path.c_str());
+    WritePrivateProfileStringA("Settings", "TraceCloseTimeout", std::to_string(g_settings.TraceCloseTimeout).c_str(), path.c_str());
 }
 
 BOOL CALLBACK ConfigDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
@@ -70,7 +81,7 @@ BOOL CALLBACK ConfigDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     case WM_INITDIALOG:
         // Load current settings
         LoadSettings();
-        
+
         // Set checkbox states
         CheckDlgButton(hwnd, IDC_CHECK_DISABLE_TESTER_PRESENT, g_settings.DisableTesterpresent ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(hwnd, IDC_CHECK_FIX_TESTER_DEST, g_settings.FixTesterpresentDestination ? BST_CHECKED : BST_UNCHECKED);
@@ -78,7 +89,7 @@ BOOL CALLBACK ConfigDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         CheckDlgButton(hwnd, IDC_CHECK_SHOW_DEBUG_WINDOW, g_settings.ShowDebugWindow ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(hwnd, IDC_CHECK_DEBUG_TRAFFIC, g_settings.DebugTrafficEnabled ? BST_CHECKED : BST_UNCHECKED);
         SetDlgItemInt(hwnd, IDC_EDIT_TRACE_TIMEOUT, g_settings.TraceCloseTimeout, FALSE);
-        
+
         // Center dialog on screen
         {
             RECT rc;
@@ -89,7 +100,7 @@ BOOL CALLBACK ConfigDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             int y = (GetSystemMetrics(SM_CYSCREEN) - h) / 2;
             SetWindowPos(hwnd, NULL, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
         }
-        
+
         SetWindowText(hwnd, L"D-PDU Passthru Configuration");
         {
             HICON hIcon = LoadIcon(GetModuleHandle(nullptr), MAKEINTRESOURCE(IDI_APP_ICON));
@@ -116,7 +127,7 @@ BOOL CALLBACK ConfigDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 UINT timeout = GetDlgItemInt(hwnd, IDC_EDIT_TRACE_TIMEOUT, &valid, FALSE);
                 g_settings.TraceCloseTimeout = (valid && timeout <= 3600) ? static_cast<int>(timeout) : 10;
             }
-            
+
             SaveSettings();
             EndDialog(hwnd, IDOK);
             return TRUE;

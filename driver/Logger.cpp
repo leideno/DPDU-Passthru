@@ -22,6 +22,17 @@
 #include "Logger.h"
 #include "DebugWindow.h"
 
+const std::string& LogFilePath()
+{
+    static const std::string path = []() {
+        char profile[MAX_PATH] = {};
+        DWORD len = GetEnvironmentVariableA("USERPROFILE", profile, MAX_PATH);
+        std::string dir = (len > 0 && len < MAX_PATH) ? profile : "C:\\Users\\Public";
+        return dir + "\\DPDUPassthru.log";
+    }();
+    return path;
+}
+
 void Logger::logInfo(std::string method, const char* fmt, ...) {
 	va_list fmtargs;
 	va_start(fmtargs, fmt);
@@ -63,7 +74,7 @@ void Logger::writeToFile(std::string message) {
 	{
 		std::lock_guard<std::mutex> lock(this->mutex);
 		try {
-			handle.open(LOG_FILE, std::ios_base::app);
+			handle.open(LogFilePath(), std::ios_base::app);
 			handle << time << message << "\n" << std::flush;
 			handle.close();
 		}
@@ -107,7 +118,7 @@ void Logger::logTraffic(const char* direction, const void* data, size_t length)
 		std::ofstream handle;
 		mutex.lock();
 		try {
-			handle.open(LOG_FILE, std::ios_base::app);
+			handle.open(LogFilePath(), std::ios_base::app);
 			handle << time << message << "\n" << std::flush;
 			handle.close();
 		}

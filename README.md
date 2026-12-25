@@ -30,19 +30,19 @@ Any 32-bit J2534 interface with K-Line (pin 7) support; J2534-2 `_PS` pin-switch
 ## Install
 
 1. Download a release zip or build locally (see below).
-2. Run `Install-DPDUPassthru.exe` (UAC elevation is requested on click), or use `make install` for a direct elevated install.
+2. Run `Install-DPDUPassthru.exe` (UAC elevation is requested on click), or use `make install` (or pass `INSTALL_ARGS=install` for a direct elevated install).
 
 The installer (`Install-DPDUPassthru.exe`)
 * Installs `DPDUPassthru.dll` and `DPDUConfig.exe` to `C:\Program Files (x86)\D-PDU Passthru`.
 * Appends/updates the `DPDU_PASSTHRU` entry in `C:\Program Files (x86)\D-PDU API\pdu_api_root.xml` **with a timestamped backup**, preserving other vendors' entries and removing stale `DPDU_J2534` entries.
 * Sets `HKLM\SOFTWARE\WOW6432Node\D-PDU API\Root File`.
-* Creates a default `C:\Users\Public\dpdu_settings.ini` only if none exists (your settings are preserved on upgrades).
+* Creates a default `%USERPROFILE%\.config\DPDUPassthru.ini` only if none exists (your settings are preserved on upgrades).
 * Creates a **D-PDU Passthru Config** desktop shortcut.
-* **Remove** deletes the installed files and shortcut, removes our XML entry (with backup), and clears the registry value when no other D-PDU entries remain. Settings and logs in `C:\Users\Public` are kept.
+* **Remove** deletes the installed files and shortcut, removes our XML entry (with backup), and clears the registry value when no other D-PDU entries remain. Settings and logs in `%USERPROFILE%` are kept.
 
 ## Configuration
 
-Settings live in `C:\Users\Public\dpdu_settings.ini` and can be edited with the **D-PDU Passthru Config** desktop utility:
+Settings live in `%USERPROFILE%\.config\DPDUPassthru.ini` and can be edited with the **D-PDU Passthru Config** desktop utility:
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -50,13 +50,13 @@ Settings live in `C:\Users\Public\dpdu_settings.ini` and can be edited with the 
 | `FixTesterpresentDestination` | `1` | `1` = redirect tester-present messages to the active ECU address |
 | `AutoRestartComm` | `1` | `1` = restart communication automatically when the destination address changes |
 | `ShowDebugWindow` | `1` | Show the trace window |
-| `DebugTrafficEnabled` | `0` | `1` = also log raw RX/TX hex to `dpdu_activity.log` |
+| `DebugTrafficEnabled` | `0` | `1` = also log raw RX/TX hex to `DPDUPassthru.log` |
 | `TraceCloseTimeout` | `10` | Seconds the trace window stays open after the D-PDU session ends; `0` = keep open; click the window or press a key to cancel the countdown |
 
 ### Trace window
 * Errors are prefixed with a red **✗**, warnings with an orange **\***.
-* **Export CSV** / **Export JSON** save the structured trace (`timestamp, level, message`) from `C:\Users\Public`; **Clear** empties the view.
-* Full activity log: `C:\Users\Public\dpdu_activity.log`.
+* **Export CSV** / **Export JSON** save the structured trace (`timestamp, level, message`) to `%USERPROFILE%`; **Clear** empties the view.
+* Full activity log: `%USERPROFILE%\DPDUPassthru.log`.
 * Vehicle notes: on Saab OG9-5 / OG9-3, DLC pins **7 and 8 must be shorted** to reach all diagnostic modules.
 
 ## Build
@@ -82,5 +82,5 @@ cmake -S . -B build -G "MinGW Makefiles"                              # MSYS2 MI
 
 ## Known issues
 
-* Some J2534 drivers (and certain ECU/power wiring setups) may reject non-default pin pairs even with `J1962_PINS`; check `dpdu_activity.log` for the driver's exact error text.
+* Some J2534 drivers (and certain ECU/power wiring setups) may reject non-default pin pairs even with `J1962_PINS`; check `DPDUPassthru.log` for the driver's exact error text.
 * Tech2Win can still freeze if several menus are opened in rapid succession in one session; restarting Tech2Win resolves it.
