@@ -1,6 +1,9 @@
 // Microsoft Visual C++ generated resource script.
 //
+#define IDI_APP_ICON                    101
 #define IDD_CONFIG_DIALOG               101
+
+IDI_APP_ICON ICON "ConfigApp.ico"
 #define IDC_STATIC_GROUP1               1001
 #define IDC_STATIC_GROUP2               1002
 #define IDC_CHECK_DISABLE_TESTER_PRESENT 1003

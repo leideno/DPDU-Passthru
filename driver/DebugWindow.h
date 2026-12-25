@@ -10,4 +10,6 @@ namespace DebugWindow
 	void LogTraffic(const char* direction, const void* data, size_t length);
 	void SetVisible(bool visible);
 	bool IsVisible();
+	void ExportCsv();
+	void ExportJson();
 }

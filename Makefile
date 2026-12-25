@@ -54,10 +54,10 @@ $(BUILD_DIR)/%.o: %.cpp $(BUILD_DIR)/version.h
 
 # --kill-at removes the @N stdcall decoration on 32-bit MinGW exports.
 $(TARGET): $(DLL_OBJS)
-	$(CXX) -shared $(LDFLAGS) -Wl,--kill-at -Wl,--output-def,$(BUILD_DIR)/driver.def $(DLL_OBJS) -o $@ -lgdi32
+	$(CXX) -shared $(LDFLAGS) -Wl,--kill-at -Wl,--output-def,$(BUILD_DIR)/driver.def $(DLL_OBJS) -o $@ -lgdi32 -lcomdlg32
 
 $(TEST_TARGET): $(TEST_OBJS)
-	$(CXX) $(LDFLAGS) $(TEST_OBJS) -o $@ -lgdi32
+	$(CXX) $(LDFLAGS) $(TEST_OBJS) -o $@ -lgdi32 -lcomdlg32
 
 $(BUILD_DIR)/ConfigApp.res.o: $(CONFIG_RC)
 	@mkdir -p $(dir $@)

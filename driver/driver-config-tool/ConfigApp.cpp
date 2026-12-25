@@ -11,6 +11,7 @@
 #endif
 
 // Resource IDs
+#define IDI_APP_ICON                    101
 #define IDD_CONFIG_DIALOG               101
 #define IDC_STATIC_GROUP1               1001
 #define IDC_STATIC_GROUP2               1002
@@ -80,6 +81,14 @@ BOOL CALLBACK ConfigDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         }
         
         SetWindowText(hwnd, L"D-PDU Passthru Configuration");
+        {
+            HICON hIcon = LoadIcon(GetModuleHandle(nullptr), MAKEINTRESOURCE(IDI_APP_ICON));
+            if (hIcon != nullptr)
+            {
+                SendMessage(hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(hIcon));
+                SendMessage(hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(hIcon));
+            }
+        }
         return TRUE;
 
     case WM_COMMAND:

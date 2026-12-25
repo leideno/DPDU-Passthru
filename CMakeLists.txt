@@ -49,7 +49,7 @@ target_include_directories(driver PRIVATE
     "${CMAKE_CURRENT_BINARY_DIR}/generated"
     "${CMAKE_SOURCE_DIR}/driver")
 target_compile_definitions(driver PRIVATE ${DRIVER_DEFINITIONS})
-target_link_libraries(driver PRIVATE gdi32)
+target_link_libraries(driver PRIVATE gdi32 comdlg32)
 set_target_properties(driver PROPERTIES
     PREFIX ""
     OUTPUT_NAME "driver"
@@ -96,7 +96,7 @@ if(BUILD_TESTS)
         "${CMAKE_SOURCE_DIR}/driver"
         "${CMAKE_SOURCE_DIR}/driver/tests")
     target_compile_definitions(protocol_tests PRIVATE ${DRIVER_DEFINITIONS})
-    target_link_libraries(protocol_tests PRIVATE gdi32)
+    target_link_libraries(protocol_tests PRIVATE gdi32 comdlg32)
     add_test(NAME protocol_tests COMMAND protocol_tests)
 endif()
 

@@ -395,10 +395,10 @@ void ComLogicalLink::SetupIso15765()
 		LOGGER.logWarn("ComLogicalLink/SetupIso15765", "SET_CONFIG failed %u, %s", ret, err);
 	}
 
-	// Flow control filter for multi-frame ISO15765 responses.
-	PASSTHRU_MSG mask = { m_protocolID, 0, 0, 0, 4, 4, {0xFF, 0xFF, 0xFF, 0xFF} };
-	PASSTHRU_MSG pattern = { m_protocolID, 0, 0, 0, 4, 4, {0, 0, 0, 0} };
-	PASSTHRU_MSG flowControlMsg = { m_protocolID, 0, 0, 0, 3, 3, {0x30, 0x00, 0x00} };
+	// J2534 requires CAN protocol ID and identical DataSize/TxFlags in all three filter messages.
+	PASSTHRU_MSG mask = { CAN, 0, 0, 0, 4, 4, {0xFF, 0xFF, 0xFF, 0xFF} };
+	PASSTHRU_MSG pattern = { CAN, 0, 0, 0, 4, 4, {0, 0, 0, 0} };
+	PASSTHRU_MSG flowControlMsg = { CAN, 0, 0, 0, 4, 4, {0x30, 0x00, 0x00, 0x00} };
 
 	m_flowControlFilterId = 0;
 	ret = _PassThruStartMsgFilter(m_channelID, FLOW_CONTROL_FILTER, &mask, &pattern, &flowControlMsg, &m_flowControlFilterId);
@@ -669,8 +669,9 @@ long ComLogicalLink::StartMsgFilters(const PDU_IO_FILTER_LIST* pFilters)
 		}
 
 		UNUM32 compareSize = std::min<UNUM32>(filter.FilterCompareSize, 12);
-		PASSTHRU_MSG mask = { m_protocolID, 0, 0, 0, compareSize, compareSize, {} };
-		PASSTHRU_MSG pattern = { m_protocolID, 0, 0, 0, compareSize, compareSize, {} };
+		unsigned long filterProtoId = (m_protocol == CLL_ISO15765) ? CAN : m_protocolID;
+		PASSTHRU_MSG mask = { filterProtoId, 0, 0, 0, compareSize, compareSize, {} };
+		PASSTHRU_MSG pattern = { filterProtoId, 0, 0, 0, compareSize, compareSize, {} };
 		memcpy(mask.Data, filter.FilterMaskMessage, compareSize);
 		memcpy(pattern.Data, filter.FilterPatternMessage, compareSize);
 

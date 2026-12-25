@@ -15,39 +15,58 @@ constexpr int TIMEOUT_MS = 1000;
 
 namespace
 {
-	std::vector<UNUM8> BuildFirstFrame(const std::vector<UNUM8>& payload)
+	std::vector<UNUM8> BuildFirstFrame(const std::vector<UNUM8>& copData, bool rawMode, unsigned long txFlags)
 	{
-		std::vector<UNUM8> frame;
-		if (payload.empty())
+		std::vector<UNUM8> result;
+		size_t offset = 0;
+
+		// RawMode (CllCreateFlag byte 0 bit 7): pCoPData starts with the 4-byte CAN ID
+		// and optionally an extended address byte; leave that prefix untouched.
+		if (rawMode && copData.size() >= 4)
 		{
-			return frame;
+			size_t prefixLen = 4;
+			if ((txFlags & ISO15765_ADDR_TYPE) && copData.size() >= 5)
+			{
+				prefixLen = 5;
+			}
+			result.assign(copData.begin(), copData.begin() + prefixLen);
+			offset = prefixLen;
 		}
 
+		std::vector<UNUM8> payload(copData.begin() + offset, copData.end());
+		if (payload.empty())
+		{
+			return {};
+		}
+
+		std::vector<UNUM8> frame;
 		if (payload.size() <= 7)
 		{
 			// Single frame: PCI byte carries the payload length
 			frame.reserve(payload.size() + 1);
 			frame.push_back(static_cast<UNUM8>(payload.size()));
 			frame.insert(frame.end(), payload.begin(), payload.end());
-			return frame;
+		}
+		else
+		{
+			// First Frame only - J2534 device handles FC and Consecutive Frames
+			frame.reserve(8);
+			frame.push_back(0x10); // PCI: First Frame
+			frame.push_back(static_cast<UNUM8>((payload.size() >> 8) & 0xFF));
+			frame.push_back(static_cast<UNUM8>(payload.size() & 0xFF));
+			for (size_t i = 0; i < 6 && i < payload.size(); ++i)
+			{
+				frame.push_back(payload[i]);
+			}
+			// Pad to 8 bytes if needed
+			while (frame.size() < 8)
+			{
+				frame.push_back(0x00);
+			}
 		}
 
-		// First Frame only - J2534 device handles FC and Consecutive Frames
-		frame.reserve(8);
-		frame.push_back(0x10); // PCI: First Frame
-		frame.push_back(static_cast<UNUM8>((payload.size() >> 8) & 0xFF));
-		frame.push_back(static_cast<UNUM8>(payload.size() & 0xFF));
-		for (size_t i = 0; i < 6 && i < payload.size(); ++i)
-		{
-			frame.push_back(payload[i]);
-		}
-		// Pad to 8 bytes if needed
-		while (frame.size() < 8)
-		{
-			frame.push_back(0x00);
-		}
-
-		return frame;
+		result.insert(result.end(), frame.begin(), frame.end());
+		return result;
 	}
 
 	void LogFrame(const char* direction, const std::vector<UNUM8>& frame)
@@ -71,7 +90,7 @@ namespace
 long ISO15765ComPrimitive::StartComm(unsigned long channelID, PDU_EVENT_ITEM*& pEvt)
 {
 	long ret = STATUS_NOERROR;
-	const auto firstFrame = BuildFirstFrame(m_CoPData);
+	const auto firstFrame = BuildFirstFrame(m_CoPData, m_rawMode, ApplyTxFlags());
 	if (firstFrame.empty())
 	{
 		LOGGER.logWarn("ComPrimitive/StartComm", "ISO15765 start request has no payload");
@@ -154,7 +173,7 @@ long ISO15765ComPrimitive::SendRecv(unsigned long channelID, PDU_EVENT_ITEM*& pE
 
 	if (m_CopCtrlData.NumSendCycles > 0 || m_CopCtrlData.NumSendCycles == -1)
 	{
-		const auto firstFrame = BuildFirstFrame(m_CoPData);
+		const auto firstFrame = BuildFirstFrame(m_CoPData, m_rawMode, ApplyTxFlags());
 		if (!firstFrame.empty())
 		{
 			unsigned long numMsgs = 1;

@@ -2,7 +2,12 @@
 #include "DebugWindow.h"
 #include "Settings.h"
 
+#include <windows.h>
+#include <commdlg.h>
+#include <richedit.h>
+
 #include <queue>
+#include <deque>
 #include <mutex>
 #include <string>
 #include <sstream>
@@ -10,23 +15,45 @@
 #include <future>
 #include <memory>
 #include <thread>
+#include <fstream>
+#include <vector>
 
 namespace
 {
 	constexpr UINT kDebugTimerId = 1001;
 	constexpr UINT kAppendMessage = WM_APP + 1;
 	constexpr UINT kQuitMessage = WM_APP + 2;
+	constexpr int kExportCsvId = 2001;
+	constexpr int kExportJsonId = 2002;
+	constexpr int kClearId = 2003;
+	constexpr int kToolbarHeight = 28;
 	const wchar_t* kWindowClassName = L"DPDUShimDebugWindow";
 	constexpr size_t kMaxQueuedLines = 5000;
+	constexpr size_t kMaxRecords = 20000;
 	constexpr int kMaxEditChars = 100000;
+
+	struct TraceRecord
+	{
+		std::string Timestamp;
+		std::string Level;
+		std::string Text;
+	};
+
+	struct QueuedLine
+	{
+		std::wstring Text;
+		COLORREF Color;
+	};
 
 	std::mutex g_lifecycleMutex;
 	std::mutex g_windowMutex;
 	std::mutex g_queueMutex;
-	std::queue<std::string> g_logQueue;
+	std::queue<QueuedLine> g_logQueue;
+	std::deque<TraceRecord> g_records;
 	HWND g_windowHandle = nullptr;
 	HWND g_editHandle = nullptr;
 	std::thread g_uiThread;
+	HMODULE g_richeditDll = nullptr;
 
 	std::wstring ToWide(const std::string& value)
 	{
@@ -48,6 +75,41 @@ namespace
 		return wide;
 	}
 
+	std::string NowTimestamp()
+	{
+		SYSTEMTIME st = {};
+		GetLocalTime(&st);
+		char buf[32] = {};
+		snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d:%02d.%03d ",
+			st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
+		return buf;
+	}
+
+	void SetTextColor(HWND edit, COLORREF color)
+	{
+		CHARFORMATW cf = {};
+		cf.cbSize = sizeof(cf);
+		cf.dwMask = CFM_COLOR;
+		cf.crTextColor = color;
+		cf.dwEffects = 0;
+		SendMessageW(edit, EM_SETCHARFORMAT, SCF_SELECTION, reinterpret_cast<LPARAM>(&cf));
+	}
+
+	void AppendBatch(HWND edit, COLORREF color, const std::wstring& text)
+	{
+		if (text.empty())
+		{
+			return;
+		}
+		const int length = GetWindowTextLengthW(edit);
+		SendMessageW(edit, EM_SETSEL, static_cast<WPARAM>(length), static_cast<LPARAM>(length));
+		if (g_richeditDll != nullptr)
+		{
+			SetTextColor(edit, color);
+		}
+		SendMessageW(edit, EM_REPLACESEL, FALSE, reinterpret_cast<LPARAM>(text.c_str()));
+	}
+
 	void DrainQueue()
 	{
 		HWND edit = g_editHandle;
@@ -56,18 +118,16 @@ namespace
 			return;
 		}
 
-		// Batch all pending lines into one EM_REPLACESEL to avoid O(n^2) appending.
-		std::string batch;
+		std::vector<QueuedLine> lines;
 		{
 			std::lock_guard<std::mutex> lock(g_queueMutex);
 			while (!g_logQueue.empty())
 			{
-				batch += g_logQueue.front();
-				batch += "\r\n";
+				lines.push_back(std::move(g_logQueue.front()));
 				g_logQueue.pop();
 			}
 		}
-		if (batch.empty())
+		if (lines.empty())
 		{
 			return;
 		}
@@ -77,10 +137,144 @@ namespace
 			SendMessageW(edit, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(L""));
 		}
 
-		const std::wstring wide = ToWide(batch);
-		const int length = GetWindowTextLengthW(edit);
-		SendMessageW(edit, EM_SETSEL, static_cast<WPARAM>(length), static_cast<LPARAM>(length));
-		SendMessageW(edit, EM_REPLACESEL, FALSE, reinterpret_cast<LPARAM>(wide.c_str()));
+		// Group consecutive lines with the same color into one EM_REPLACESEL.
+		std::wstring batch;
+		COLORREF batchColor = lines.front().Color;
+		for (const auto& line : lines)
+		{
+			if (line.Color != batchColor)
+			{
+				AppendBatch(edit, batchColor, batch);
+				batch.clear();
+				batchColor = line.Color;
+			}
+			batch += line.Text;
+			batch += L"\r\n";
+		}
+		AppendBatch(edit, batchColor, batch);
+	}
+
+	std::string CsvEscape(const std::string& value)
+	{
+		std::string out = "\"";
+		for (char c : value)
+		{
+			if (c == '"')
+			{
+				out += "\"\"";
+			}
+			else
+			{
+				out += c;
+			}
+		}
+		out += '"';
+		return out;
+	}
+
+	std::string JsonEscape(const std::string& value)
+	{
+		std::string out;
+		for (unsigned char c : value)
+		{
+			switch (c)
+			{
+			case '"': out += "\\\""; break;
+			case '\\': out += "\\\\"; break;
+			case '\r': out += "\\r"; break;
+			case '\n': out += "\\n"; break;
+			case '\t': out += "\\t"; break;
+			default:
+				if (c < 0x20)
+				{
+					char buf[8] = {};
+					snprintf(buf, sizeof(buf), "\\u%04x", c);
+					out += buf;
+				}
+				else
+				{
+					out += static_cast<char>(c);
+				}
+				break;
+			}
+		}
+		return out;
+	}
+
+	std::wstring SaveFilePath(const wchar_t* title, const wchar_t* defaultName, const wchar_t* filter)
+	{
+		wchar_t path[MAX_PATH] = {};
+		wcscpy_s(path, L"C:\\Users\\Public\\");
+		wcscat_s(path, defaultName);
+
+		OPENFILENAMEW ofn = {};
+		ofn.lStructSize = sizeof(ofn);
+		ofn.hwndOwner = g_windowHandle;
+		ofn.lpstrFilter = filter;
+		ofn.nFilterIndex = 1;
+		ofn.lpstrFile = path;
+		ofn.nMaxFile = MAX_PATH;
+		ofn.lpstrTitle = title;
+		ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST;
+
+		if (GetSaveFileNameW(&ofn) != TRUE)
+		{
+			return std::wstring();
+		}
+		return path;
+	}
+
+	std::deque<TraceRecord> SnapshotRecords()
+	{
+		std::lock_guard<std::mutex> lock(g_queueMutex);
+		return g_records;
+	}
+
+	void ExportTrace(bool json)
+	{
+		std::deque<TraceRecord> records = SnapshotRecords();
+
+		const std::wstring path = json
+			? SaveFilePath(L"Export trace as JSON", L"dpdu_trace.json", L"JSON (*.json)\0*.json\0All Files (*.*)\0*.*\0\0")
+			: SaveFilePath(L"Export trace as CSV", L"dpdu_trace.csv", L"CSV (*.csv)\0*.csv\0All Files (*.*)\0*.*\0\0");
+		if (path.empty())
+		{
+			return;
+		}
+
+		std::string content;
+		if (json)
+		{
+			content += "[\r\n";
+			for (size_t i = 0; i < records.size(); ++i)
+			{
+				const auto& r = records[i];
+				content += "  {\"timestamp\": \"" + JsonEscape(r.Timestamp)
+					+ "\", \"level\": \"" + JsonEscape(r.Level)
+					+ "\", \"message\": \"" + JsonEscape(r.Text) + "\"}"
+					+ (i + 1 < records.size() ? "," : "") + "\r\n";
+			}
+			content += "]\r\n";
+		}
+		else
+		{
+			content += "timestamp,level,message\r\n";
+			for (const auto& r : records)
+			{
+				content += CsvEscape(r.Timestamp) + ',' + CsvEscape(r.Level) + ','
+					+ CsvEscape(r.Text) + "\r\n";
+			}
+		}
+
+		HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr,
+			CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+		if (file == INVALID_HANDLE_VALUE)
+		{
+			return;
+		}
+		DWORD written = 0;
+		WriteFile(file, content.data(), static_cast<DWORD>(content.size()), &written, nullptr);
+		CloseHandle(file);
 	}
 
 	LRESULT CALLBACK DebugWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
@@ -89,18 +283,46 @@ namespace
 		{
 		case WM_CREATE:
 		{
+			const wchar_t* className = L"EDIT";
+			if (g_richeditDll != nullptr)
+			{
+				className = MSFTEDIT_CLASS;
+			}
+			else if (LoadLibraryW(L"riched20.dll") != nullptr)
+			{
+				g_richeditDll = LoadLibraryW(L"riched20.dll");
+				className = RICHEDIT_CLASSW;
+			}
+			if (g_richeditDll == nullptr)
+			{
+				g_richeditDll = LoadLibraryW(L"msftedit.dll");
+				if (g_richeditDll != nullptr)
+				{
+					className = MSFTEDIT_CLASS;
+				}
+			}
+
+			CreateWindowExW(0, L"BUTTON", L"Export CSV", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+				4, 3, 90, 22, hwnd, reinterpret_cast<HMENU>(static_cast<intptr_t>(kExportCsvId)),
+				GetModuleHandleW(nullptr), nullptr);
+			CreateWindowExW(0, L"BUTTON", L"Export JSON", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+				98, 3, 95, 22, hwnd, reinterpret_cast<HMENU>(static_cast<intptr_t>(kExportJsonId)),
+				GetModuleHandleW(nullptr), nullptr);
+			CreateWindowExW(0, L"BUTTON", L"Clear", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+				197, 3, 70, 22, hwnd, reinterpret_cast<HMENU>(static_cast<intptr_t>(kClearId)),
+				GetModuleHandleW(nullptr), nullptr);
+
 			RECT clientRect = { 0 };
 			GetClientRect(hwnd, &clientRect);
-
 			g_editHandle = CreateWindowExW(
 				WS_EX_CLIENTEDGE,
-				L"EDIT",
+				className,
 				L"",
 				WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY,
 				0,
-				0,
+				kToolbarHeight,
 				clientRect.right - clientRect.left,
-				clientRect.bottom - clientRect.top,
+				clientRect.bottom - clientRect.top - kToolbarHeight,
 				hwnd,
 				nullptr,
 				GetModuleHandleW(nullptr),
@@ -109,13 +331,47 @@ namespace
 			if (g_editHandle != nullptr)
 			{
 				SendMessageW(g_editHandle, WM_SETFONT, reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)), TRUE);
+				if (g_richeditDll != nullptr)
+				{
+					CHARFORMATW cf = {};
+					cf.cbSize = sizeof(cf);
+					cf.dwMask = CFM_FACE | CFM_SIZE;
+					cf.yHeight = 160;
+					wcscpy_s(cf.szFaceName, L"Segoe UI");
+					SendMessageW(g_editHandle, EM_SETCHARFORMAT, SCF_ALL, reinterpret_cast<LPARAM>(&cf));
+				}
 			}
 			break;
 		}
 		case WM_SIZE:
 			if (g_editHandle != nullptr)
 			{
-				MoveWindow(g_editHandle, 0, 0, LOWORD(lParam), HIWORD(lParam), TRUE);
+				MoveWindow(g_editHandle, 0, kToolbarHeight, LOWORD(lParam),
+					HIWORD(lParam) > kToolbarHeight ? HIWORD(lParam) - kToolbarHeight : 0, TRUE);
+			}
+			break;
+		case WM_COMMAND:
+			switch (LOWORD(wParam))
+			{
+			case kExportCsvId:
+				ExportTrace(false);
+				return 0;
+			case kExportJsonId:
+				ExportTrace(true);
+				return 0;
+			case kClearId:
+			{
+				{
+					std::lock_guard<std::mutex> lock(g_queueMutex);
+					g_logQueue = {};
+					g_records.clear();
+				}
+				if (g_editHandle != nullptr)
+				{
+					SendMessageW(g_editHandle, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(L""));
+				}
+				return 0;
+			}
 			}
 			break;
 		case kAppendMessage:
@@ -212,6 +468,11 @@ namespace
 			g_windowHandle = nullptr;
 			g_editHandle = nullptr;
 		}
+		if (g_richeditDll != nullptr)
+		{
+			FreeLibrary(g_richeditDll);
+			g_richeditDll = nullptr;
+		}
 	}
 }
 
@@ -256,13 +517,55 @@ void DebugWindow::AppendLog(const std::string& message)
 		return;
 	}
 
+	// Parse "[LEVEL] " tags produced by the logger.
+	std::string timestamp;
+	std::string level = "INFO";
+	std::string text = message;
+	const char* tags[] = { " [INFO ] ", " [WARN ] ", " [ERROR] ", " [DEBUG] ", " [TRAFFIC] " };
+	const char* levels[] = { "INFO", "WARN", "ERROR", "DEBUG", "TRAFFIC" };
+	for (int i = 0; i < 5; ++i)
+	{
+		size_t pos = message.find(tags[i]);
+		if (pos != std::string::npos)
+		{
+			timestamp = message.substr(0, pos);
+			level = levels[i];
+			text = message.substr(pos + strlen(tags[i]));
+			break;
+		}
+	}
+	if (timestamp.empty() || timestamp.size() < 10 || timestamp[4] != '-')
+	{
+		timestamp = NowTimestamp();
+	}
+
 	{
 		std::lock_guard<std::mutex> lock(g_queueMutex);
+		if (g_records.size() >= kMaxRecords)
+		{
+			g_records.pop_front();
+		}
+		g_records.push_back(TraceRecord{ timestamp, level, text });
+
+		// Errors get a red X, warnings a yellow/orange check; other lines are plain.
+		std::wstring prefix;
+		COLORREF color = RGB(0, 0, 0);
+		if (level == "ERROR")
+		{
+			prefix = L"\u2717 ";
+			color = RGB(200, 0, 0);
+		}
+		else if (level == "WARN")
+		{
+			prefix = L"\u2713 ";
+			color = RGB(205, 130, 0);
+		}
+
 		if (g_logQueue.size() >= kMaxQueuedLines)
 		{
 			g_logQueue.pop();
 		}
-		g_logQueue.push(message);
+		g_logQueue.push(QueuedLine{ prefix + ToWide(message), color });
 	}
 
 	HWND hwnd = GetWindow();
@@ -286,7 +589,7 @@ void DebugWindow::LogTraffic(const char* direction, const void* data, size_t len
 	{
 		stream << std::hex << std::uppercase << std::setw(2) << std::setfill('0') << static_cast<int>(bytes[i]) << " ";
 	}
-	AppendLog(stream.str());
+	AppendLog("[TRAFFIC] " + stream.str());
 }
 
 void DebugWindow::SetVisible(bool visible)
@@ -312,4 +615,14 @@ bool DebugWindow::IsVisible()
 {
 	HWND hwnd = GetWindow();
 	return hwnd != nullptr && IsWindowVisible(hwnd);
+}
+
+void DebugWindow::ExportCsv()
+{
+	ExportTrace(false);
+}
+
+void DebugWindow::ExportJson()
+{
+	ExportTrace(true);
 }
