@@ -61,8 +61,7 @@ Vehicle note: Some vehicles will require **OBD-II 7 and 8 Pins** connected to re
 
 ## Build
 
-MinGW-w64 i686 is the default toolchain and produces a self-contained DLL (C/C++ runtime linked statically; only Windows system DLL dependencies). Download it here:
-`https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-i686-posix-dwarf-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.7z` or,
+MinGW-w64 i686 is the default toolchain and produces a self-contained DLL (C/C++ runtime linked statically; only Windows system DLL dependencies). Download it [here:](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-i686-posix-dwarf-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.7z) or,
 
 ```bash
 # MSYS2 MinGW 32-bit shell
