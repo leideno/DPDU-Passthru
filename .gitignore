@@ -19,6 +19,6 @@ D-PDU_Passthru_*.zip
 # IDE
 *.user
 .vs/
-"
+
 # Local reference copies of ISO/SAE standards (not redistributed)
 driver/docs/*.pdf
