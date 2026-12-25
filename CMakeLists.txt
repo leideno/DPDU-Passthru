@@ -85,18 +85,18 @@ if(WIN32 AND BUILD_CONFIG_TOOL)
     endif()
 endif()
 
-add_executable(install_tools WIN32
-    installer/install_tools.cpp
-    installer/install_tools.rc
-    installer/install_tools.ico)
-target_compile_definitions(install_tools PRIVATE ${DRIVER_DEFINITIONS})
-set_target_properties(install_tools PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+add_executable(Install-DPDUPassthru WIN32
+    installer/Install-DPDUPassthru.cpp
+    installer/Install-DPDUPassthru.rc
+    installer/Install-DPDUPassthru.ico)
+target_compile_definitions(Install-DPDUPassthru PRIVATE ${DRIVER_DEFINITIONS})
+set_target_properties(Install-DPDUPassthru PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 if(NOT MSVC)
-    target_link_options(install_tools PRIVATE
+    target_link_options(Install-DPDUPassthru PRIVATE
         -municode -static -static-libgcc -static-libstdc++)
 endif()
-target_link_libraries(install_tools PRIVATE ole32 shell32 uuid)
-install(TARGETS install_tools RUNTIME DESTINATION .)
+target_link_libraries(Install-DPDUPassthru PRIVATE ole32 shell32 uuid)
+install(TARGETS Install-DPDUPassthru RUNTIME DESTINATION .)
 
 option(BUILD_TESTS "Build the unit test suite" ON)
 if(BUILD_TESTS)

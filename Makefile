@@ -39,10 +39,10 @@ TEST_TARGET := $(BUILD_DIR)/protocol_tests.exe
 CONFIG_TARGET := $(BUILD_DIR)/DPDUConfig.exe
 CONFIG_SRCS := driver/driver-config-tool/ConfigApp.cpp
 CONFIG_RC := driver/driver-config-tool/ConfigApp.rc
-TOOLS_TARGET := $(BUILD_DIR)/install_tools.exe
-TOOLS_SRC := installer/install_tools.cpp
-TOOLS_RC := installer/install_tools.rc
-TOOLS_RES := $(BUILD_DIR)/install_tools.res.o
+TOOLS_TARGET := $(BUILD_DIR)/Install-DPDUPassthru.exe
+TOOLS_SRC := installer/Install-DPDUPassthru.cpp
+TOOLS_RC := installer/Install-DPDUPassthru.rc
+TOOLS_RES := $(BUILD_DIR)/Install-DPDUPassthru.res.o
 INSTALL_DIR_WIN := $(shell cygpath -ws installer 2>/dev/null || echo installer)
 
 .PHONY: all test stage install clean
@@ -52,7 +52,7 @@ all: $(TARGET) $(CONFIG_TARGET) $(TOOLS_TARGET)
 stage: $(TARGET) $(CONFIG_TARGET) $(TOOLS_TARGET)
 	cp $(TARGET) installer/DPDUPassthru.dll
 	cp $(CONFIG_TARGET) installer/DPDUConfig.exe
-	cp $(TOOLS_TARGET) installer/install_tools.exe
+	cp $(TOOLS_TARGET) installer/Install-DPDUPassthru.exe
 
 $(BUILD_DIR)/version.h:
 	@mkdir -p $(BUILD_DIR)
@@ -77,7 +77,7 @@ $(CONFIG_TARGET): $(CONFIG_SRCS) $(BUILD_DIR)/ConfigApp.res.o $(BUILD_DIR)/versi
 	$(CXX) $(CXXFLAGS) -mwindows -municode $(CONFIG_SRCS) $(BUILD_DIR)/ConfigApp.res.o \
 		$(LDFLAGS) -o $@ -lcomctl32 -lgdi32
 
-$(TOOLS_RES): $(TOOLS_RC) installer/install_tools.ico
+$(TOOLS_RES): $(TOOLS_RC) installer/Install-DPDUPassthru.ico
 	@mkdir -p $(dir $@)
 	windres -I installer $< $@
 

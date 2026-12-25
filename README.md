@@ -30,9 +30,9 @@ Any 32-bit J2534 interface with K-Line (pin 7) support; J2534-2 `_PS` pin-switch
 ## Install
 
 1. Download a release zip or build locally (see below).
-2. Run `install_tools.exe` (UAC elevation is requested on click), or use `make install` for a direct elevated install.
+2. Run `Install-DPDUPassthru.exe` (UAC elevation is requested on click), or use `make install` for a direct elevated install.
 
-The installer (`install_tools.exe`)
+The installer (`Install-DPDUPassthru.exe`)
 * Installs `DPDUPassthru.dll` and `DPDUConfig.exe` to `C:\Program Files (x86)\D-PDU Passthru`.
 * Appends/updates the `DPDU_PASSTHRU` entry in `C:\Program Files (x86)\D-PDU API\pdu_api_root.xml` **with a timestamped backup**, preserving other vendors' entries and removing stale `DPDU_J2534` entries.
 * Sets `HKLM\SOFTWARE\WOW6432Node\D-PDU API\Root File`.
