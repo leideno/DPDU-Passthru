@@ -43,6 +43,18 @@ namespace
 			return PDU_ERR_EVT_TX_ERROR;
 		}
 	}
+
+	// Shared J2534 channel registrations for CLLs requesting the same J1962 pin mapping.
+	struct SharedChannel
+	{
+		unsigned long ChannelId;
+		unsigned long J1962Pins;
+		unsigned long Baud;
+		Protocol Protocol;
+		int RefCount;
+	};
+	std::mutex g_channelShareLock;
+	std::vector<SharedChannel> g_sharedChannels;
 }
 
 ComLogicalLink::ComLogicalLink(UNUM32 hMod, UNUM32 hCLL, unsigned long deviceID, enum Protocol protocol,
@@ -66,7 +78,8 @@ ComLogicalLink::ComLogicalLink(UNUM32 hMod, UNUM32 hCLL, unsigned long deviceID,
 	m_deviceID(deviceID),
 	m_protocolID(0),
 	m_j2534ProtocolID(0),
-	m_channelID(0)
+	m_channelID(0),
+	m_channelShared(false)
 {
 	if (pPins != nullptr && numPins > 0)
 	{
@@ -359,7 +372,41 @@ long ComLogicalLink::Connect()
 		{
 			SCONFIG cfg = { J1962_PINS, m_j1962Pins };
 			SCONFIG_LIST configList = { 1, &cfg };
-			r = _PassThruIoctl(m_channelID, SET_CONFIG, &configList, nullptr);
+			for (int attempt = 0; attempt < 5; ++attempt)
+			{
+				r = _PassThruIoctl(m_channelID, SET_CONFIG, &configList, nullptr);
+				if (r != ERR_PIN_IN_USE || attempt == 4)
+				{
+					break;
+				}
+				std::this_thread::sleep_for(std::chrono::milliseconds(50));
+			}
+
+			if (r == ERR_PIN_IN_USE)
+			{
+				// Multiple CLLs requesting the same pin pair (e.g. ISO15765 + ISO11898_RAW)
+				// share one J2534 channel; each CLL only polls while it has active CoPs.
+				std::lock_guard<std::mutex> lock(g_channelShareLock);
+				for (auto& existing : g_sharedChannels)
+				{
+					bool sameBus = (existing.Protocol == m_protocol) ||
+						((existing.Protocol == CLL_CAN || existing.Protocol == CLL_ISO15765) &&
+							(m_protocol == CLL_CAN || m_protocol == CLL_ISO15765));
+					if (existing.J1962Pins == m_j1962Pins && existing.Baud == baud && sameBus)
+					{
+						_PassThruDisconnect(m_channelID);
+						m_channelID = existing.ChannelId;
+						m_j2534ProtocolID = proto;
+						++existing.RefCount;
+						m_channelShared = true;
+						LOGGER.logInfo("ComLogicalLink/Connect", "Sharing J2534 channel %u for J1962_PINS=0x%04x",
+							m_channelID, m_j1962Pins);
+						r = STATUS_NOERROR;
+						break;
+					}
+				}
+			}
+
 			if (r != STATUS_NOERROR)
 			{
 				char err[256] = { 0 };
@@ -372,10 +419,17 @@ long ComLogicalLink::Connect()
 				m_channelID = 0;
 				return r;
 			}
-			LOGGER.logInfo("ComLogicalLink/Connect", "J2534-2 pin config: J1962_PINS=0x%04x, ProtocolID=0x%x", m_j1962Pins, proto);
+
+			if (!m_channelShared)
+			{
+				std::lock_guard<std::mutex> lock(g_channelShareLock);
+				g_sharedChannels.push_back(SharedChannel{ m_channelID, m_j1962Pins, baud, m_protocol, 1 });
+			}
+			LOGGER.logInfo("ComLogicalLink/Connect", "J2534-2 pin config: J1962_PINS=0x%04x, ProtocolID=0x%x",
+				m_j1962Pins, proto);
 		}
 
-		if (m_protocol == CLL_ISO15765)
+		if (m_protocol == CLL_ISO15765 && !m_channelShared)
 		{
 			SetupIso15765();
 		}
@@ -459,7 +513,10 @@ long ComLogicalLink::Disconnect()
 		m_runLoop.join();
 	}
 
-	ClearMsgFilters();
+	if (!m_channelShared)
+	{
+		ClearMsgFilters();
+	}
 
 	m_status.store(PDU_CLLST_OFFLINE);
 	auto* statusEvt = new PDU_EVENT_ITEM;
@@ -470,12 +527,39 @@ long ComLogicalLink::Disconnect()
 	SignalEvent(statusEvt);
 
 	long ret = STATUS_NOERROR;
-	if (m_channelID != 0 && _PassThruDisconnect != nullptr)
+	if (m_channelShared)
+	{
+		std::lock_guard<std::mutex> lock(g_channelShareLock);
+		for (auto it = g_sharedChannels.begin(); it != g_sharedChannels.end(); ++it)
+		{
+			if (it->ChannelId == m_channelID)
+			{
+				if (--it->RefCount <= 0)
+				{
+					if (_PassThruDisconnect != nullptr)
+					{
+						ret = _PassThruDisconnect(m_channelID);
+					}
+					g_sharedChannels.erase(it);
+				}
+				break;
+			}
+		}
+		m_channelShared = false;
+	}
+	else if (m_channelID != 0 && _PassThruDisconnect != nullptr)
 	{
 		ret = _PassThruDisconnect(m_channelID);
 		if (ret != STATUS_NOERROR)
 		{
 			LOGGER.logWarn("ComLogicalLink/Disconnect", "_PassThruDisconnect failed %u", ret);
+		}
+		{
+			std::lock_guard<std::mutex> lock(g_channelShareLock);
+			g_sharedChannels.erase(
+				std::remove_if(g_sharedChannels.begin(), g_sharedChannels.end(),
+					[this](const SharedChannel& c) { return c.ChannelId == m_channelID; }),
+				g_sharedChannels.end());
 		}
 	}
 	m_channelID = 0;
@@ -514,6 +598,7 @@ void ComLogicalLink::SetupIso15765()
 
 	// J2534 requires the associated CAN protocol ID and identical DataSize/TxFlags
 	// in all three filter messages (J2534-2: CAN_PS / SW_CAN_PS for _PS channels).
+	// Zero mask/pattern matches any CAN ID and satisfies 11-bit filter ID limits (0..0x7FF).
 	unsigned long filterProto = CAN;
 	if (m_j2534ProtocolID == ISO15765_PS)
 	{
@@ -523,7 +608,7 @@ void ComLogicalLink::SetupIso15765()
 	{
 		filterProto = SW_CAN_PS;
 	}
-	PASSTHRU_MSG mask = { filterProto, 0, 0, 0, 4, 4, {0xFF, 0xFF, 0xFF, 0xFF} };
+	PASSTHRU_MSG mask = { filterProto, 0, 0, 0, 4, 4, {0, 0, 0, 0} };
 	PASSTHRU_MSG pattern = { filterProto, 0, 0, 0, 4, 4, {0, 0, 0, 0} };
 	PASSTHRU_MSG flowControlMsg = { filterProto, 0, 0, 0, 4, 4, {0x30, 0x00, 0x00, 0x00} };
 

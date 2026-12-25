@@ -786,6 +786,33 @@ bool TestJ2534PinSelection()
     return !g_testFailed;
 }
 
+// Test sharing one J2534 channel when multiple CLLs request the same J1962 pins
+bool TestSharedPinChannel()
+{
+    std::cout << "\n=== Test Shared Pin Channel ===" << std::endl;
+    g_testFailed = false;
+
+    SetupMockJ2534();
+    unsigned long deviceID = 0;
+    MockPassThruOpen(nullptr, &deviceID);
+
+    PDU_PIN_DATA pins[] = { { 6, 0x50 }, { 14, 0x51 } };
+    ComLogicalLink first(1, 1, deviceID, CLL_ISO15765, nullptr, true, pins, 2);
+    ComLogicalLink second(1, 2, deviceID, CLL_ISO15765, nullptr, true, pins, 2);
+    TEST_ASSERT_EQ(first.Connect(), STATUS_NOERROR, "First CLL connects");
+    TEST_ASSERT_EQ(second.Connect(), STATUS_NOERROR, "Second CLL shares the pin channel");
+    TEST_ASSERT_EQ((int)g_mockDevice->channels.size(), 1, "Only one J2534 channel remains open");
+    TEST_ASSERT_EQ(g_mockDevice->channels.begin()->second->config[J1962_PINS],
+        (unsigned long)0x060E, "Shared channel keeps J1962_PINS = 0x060E");
+
+    second.Disconnect();
+    TEST_ASSERT_EQ((int)g_mockDevice->channels.size(), 1, "Channel stays open for first CLL");
+    first.Disconnect();
+    TEST_ASSERT_EQ((int)g_mockDevice->channels.size(), 0, "Channel closes after last CLL disconnects");
+
+    return !g_testFailed;
+}
+
 // Main test runner
 int main()
 {
@@ -833,6 +860,7 @@ int main()
     
     runTest(simpleTest, "Simple Test");
     runTest(TestJ2534PinSelection, "J2534-2 Pin Selection");
+    runTest(TestSharedPinChannel, "Shared Pin Channel");
     runTest(TestApiComLogicalLinkLifecycle, "API ComLogicalLink Lifecycle");
     runTest(TestNullControlData, "Null Control Data");
     runTest(TestControlDataDeepCopy, "Control Data Deep Copy");

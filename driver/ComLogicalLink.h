@@ -125,4 +125,5 @@ private:
 	unsigned long m_protocolID;
 	unsigned long m_j2534ProtocolID;
 	unsigned long m_channelID;
+	bool m_channelShared;
 };

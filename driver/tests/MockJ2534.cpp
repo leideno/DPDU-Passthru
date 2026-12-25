@@ -282,6 +282,26 @@ long J2534_API MockPassThruIoctl(unsigned long ChannelID, unsigned long IoctlID,
             {
                 for (unsigned long i = 0; i < list->NumOfParams; ++i)
                 {
+                    if (list->ConfigPtr[i].Parameter == J1962_PINS && list->ConfigPtr[i].Value != 0)
+                    {
+                        unsigned long requested = list->ConfigPtr[i].Value;
+                        for (const auto& other : g_mockDevice->channels)
+                        {
+                            if (other.first == ChannelID) continue;
+                            auto cit = other.second->config.find(J1962_PINS);
+                            if (cit != other.second->config.end())
+                            {
+                                unsigned long used = cit->second;
+                                unsigned char rp = (requested >> 8) & 0xFF, rs = requested & 0xFF;
+                                unsigned char up = (used >> 8) & 0xFF, us = used & 0xFF;
+                                if (rp == up || rp == us || rs == up || rs == us)
+                                {
+                                    g_mockDevice->SetError("ERR_PIN_IN_USE");
+                                    return ERR_PIN_IN_USE;
+                                }
+                            }
+                        }
+                    }
                     it->second->config[list->ConfigPtr[i].Parameter] = list->ConfigPtr[i].Value;
                 }
             }

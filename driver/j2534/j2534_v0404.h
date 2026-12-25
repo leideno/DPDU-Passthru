@@ -237,6 +237,7 @@
 
 // Channel number is currently connected
 #define ERR_CHANNEL_IN_USE			0x14
+#define ERR_PIN_IN_USE				0x20
 
 // Protocol type in the message does not match the protocol associated with the Channel ID
 #define ERR_MSG_PROTOCOL_ID			0x15
