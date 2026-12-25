@@ -20,3 +20,5 @@ D-PDU_Passthru_*.zip
 *.user
 .vs/
 "
+# Local reference copies of ISO/SAE standards (not redistributed)
+driver/docs/*.pdf
