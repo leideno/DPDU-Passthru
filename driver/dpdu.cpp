@@ -303,7 +303,14 @@ T_PDU_ERROR __stdcall PDUModuleConnect(UNUM32 hMod)
 		return PDU_ERR_MODULE_NOT_CONNECTED;
 	}
 
-	long ptret = _PassThruOpen(nullptr, &m_deviceID);
+	// SAE J2534-2 Section 5: pName must begin with "J2534-2:" to enable J2534-2
+	// features (_PS protocols and J1962_PINS pin selection).
+	long ptret = _PassThruOpen(const_cast<CHAR8*>("J2534-2:"), &m_deviceID);
+	if (ptret != STATUS_NOERROR)
+	{
+		LOGGER.logWarn("PDUModuleConnect", "_PassThruOpen(\"J2534-2:\") failed: %d, trying J2534-1", ptret);
+		ptret = _PassThruOpen(nullptr, &m_deviceID);
+	}
 	if (ptret != STATUS_NOERROR)
 	{
 		LOGGER.logWarn("PDUModuleConnect", "_PassThruOpen failed: %d", ptret);

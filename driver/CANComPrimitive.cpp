@@ -31,7 +31,7 @@ long CANComPrimitive::StartComm(unsigned long channelID, PDU_EVENT_ITEM*& pEvt)
 
 	unsigned long dataSize = static_cast<unsigned long>(m_CoPData.size());
 	unsigned long txFlags = ApplyTxFlags();
-	PASSTHRU_MSG txMsg = { m_protocolID, 0, txFlags, 0, dataSize, dataSize };
+	PASSTHRU_MSG txMsg = { m_j2534ProtocolID, 0, txFlags, 0, dataSize, dataSize };
 	memcpy(txMsg.Data, m_CoPData.data(), dataSize);
 
 	unsigned long numMsgs = 1;
@@ -127,7 +127,7 @@ long CANComPrimitive::SendRecv(unsigned long channelID, PDU_EVENT_ITEM*& pEvt)
 
 		unsigned long dataSize = static_cast<unsigned long>(m_CoPData.size());
 		unsigned long txFlags = ApplyTxFlags();
-		PASSTHRU_MSG txMsg = { m_protocolID, 0, txFlags, 0, dataSize, dataSize };
+		PASSTHRU_MSG txMsg = { m_j2534ProtocolID, 0, txFlags, 0, dataSize, dataSize };
 		memcpy(txMsg.Data, m_CoPData.data(), dataSize);
 
 		unsigned long numMsgs = 1;

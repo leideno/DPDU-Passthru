@@ -17,7 +17,7 @@ std::atomic<UNUM32> ComPrimitive::m_hCoPCtr{ 1 };
 ComPrimitive::ComPrimitive(UNUM32 CoPType, UNUM32 CoPDataSize, UNUM8* pCoPData, PDU_COP_CTRL_DATA* pCopCtrlData,
                            void* pCoPTag, unsigned long protocolID) :
 	m_state(PDU_COPST_IDLE), m_CoPType(CoPType), m_pCoPTag(pCoPTag), m_protocolID(protocolID),
-	m_rawMode(false), m_lastError(PDU_ERR_EVT_NOERROR), m_destAddr(0)
+	m_j2534ProtocolID(protocolID), m_rawMode(false), m_lastError(PDU_ERR_EVT_NOERROR), m_destAddr(0)
 {
 	if (CoPDataSize > 0 && pCoPData != nullptr)
 	{

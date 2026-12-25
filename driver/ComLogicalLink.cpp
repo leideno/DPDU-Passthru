@@ -65,6 +65,7 @@ ComLogicalLink::ComLogicalLink(UNUM32 hMod, UNUM32 hCLL, unsigned long deviceID,
 	m_usePinSelect(false),
 	m_deviceID(deviceID),
 	m_protocolID(0),
+	m_j2534ProtocolID(0),
 	m_channelID(0)
 {
 	if (pPins != nullptr && numPins > 0)
@@ -138,6 +139,7 @@ ComLogicalLink::ComLogicalLink(UNUM32 hMod, UNUM32 hCLL, unsigned long deviceID,
 		m_protocolID = 0;
 		break;
 	}
+	m_j2534ProtocolID = m_protocolID;
 
 	InitDefaultComParams();
 }
@@ -350,6 +352,7 @@ long ComLogicalLink::Connect()
 		{
 			return r;
 		}
+		m_j2534ProtocolID = proto;
 
 		// J2534-2 pin selection: J1962_PINS = (primary pin << 8) | secondary pin.
 		if (usePinSelect && m_j1962Pins != 0)
@@ -509,10 +512,20 @@ void ComLogicalLink::SetupIso15765()
 		LOGGER.logWarn("ComLogicalLink/SetupIso15765", "SET_CONFIG failed %u, %s", ret, err);
 	}
 
-	// J2534 requires CAN protocol ID and identical DataSize/TxFlags in all three filter messages.
-	PASSTHRU_MSG mask = { CAN, 0, 0, 0, 4, 4, {0xFF, 0xFF, 0xFF, 0xFF} };
-	PASSTHRU_MSG pattern = { CAN, 0, 0, 0, 4, 4, {0, 0, 0, 0} };
-	PASSTHRU_MSG flowControlMsg = { CAN, 0, 0, 0, 4, 4, {0x30, 0x00, 0x00, 0x00} };
+	// J2534 requires the associated CAN protocol ID and identical DataSize/TxFlags
+	// in all three filter messages (J2534-2: CAN_PS / SW_CAN_PS for _PS channels).
+	unsigned long filterProto = CAN;
+	if (m_j2534ProtocolID == ISO15765_PS)
+	{
+		filterProto = CAN_PS;
+	}
+	else if (m_j2534ProtocolID == SW_ISO15765_PS)
+	{
+		filterProto = SW_CAN_PS;
+	}
+	PASSTHRU_MSG mask = { filterProto, 0, 0, 0, 4, 4, {0xFF, 0xFF, 0xFF, 0xFF} };
+	PASSTHRU_MSG pattern = { filterProto, 0, 0, 0, 4, 4, {0, 0, 0, 0} };
+	PASSTHRU_MSG flowControlMsg = { filterProto, 0, 0, 0, 4, 4, {0x30, 0x00, 0x00, 0x00} };
 
 	m_flowControlFilterId = 0;
 	ret = _PassThruStartMsgFilter(m_channelID, FLOW_CONTROL_FILTER, &mask, &pattern, &flowControlMsg, &m_flowControlFilterId);
@@ -719,6 +732,7 @@ UNUM32 ComLogicalLink::StartComPrimitive(UNUM32 CoPType, UNUM32 CoPDataSize, UNU
 	}
 
 	cop->SetRawMode(m_rawMode);
+	cop->SetJ2534ProtocolId(m_j2534ProtocolID);
 
 	// ComParam buffer operations are executed when the UPDATEPARAM/RESTORE_PARAM CoP is queued.
 	if (CoPType == PDU_COPT_UPDATEPARAM)
@@ -783,7 +797,10 @@ long ComLogicalLink::StartMsgFilters(const PDU_IO_FILTER_LIST* pFilters)
 		}
 
 		UNUM32 compareSize = std::min<UNUM32>(filter.FilterCompareSize, 12);
-		unsigned long filterProtoId = (m_protocol == CLL_ISO15765) ? CAN : m_protocolID;
+		unsigned long filterProtoId = (m_protocol == CLL_ISO15765)
+			? ((m_j2534ProtocolID == ISO15765_PS) ? CAN_PS :
+				((m_j2534ProtocolID == SW_ISO15765_PS) ? SW_CAN_PS : CAN))
+			: m_j2534ProtocolID;
 		PASSTHRU_MSG mask = { filterProtoId, 0, 0, 0, compareSize, compareSize, {} };
 		PASSTHRU_MSG pattern = { filterProtoId, 0, 0, 0, compareSize, compareSize, {} };
 		memcpy(mask.Data, filter.FilterMaskMessage, compareSize);

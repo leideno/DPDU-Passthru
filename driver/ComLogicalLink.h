@@ -32,6 +32,7 @@ public:
 
 	long Connect();
 	long Disconnect();
+	unsigned long GetJ2534ProtocolId() const { return m_j2534ProtocolID; }
 
 	T_PDU_ERROR GetStatus(T_PDU_STATUS& status);
 	T_PDU_ERROR GetStatus(UNUM32 hCoP, T_PDU_STATUS& status);
@@ -122,5 +123,6 @@ private:
 	// J2534 specific
 	unsigned long m_deviceID;
 	unsigned long m_protocolID;
+	unsigned long m_j2534ProtocolID;
 	unsigned long m_channelID;
 };

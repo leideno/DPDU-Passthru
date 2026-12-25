@@ -37,6 +37,7 @@ public:
 	void StartPeriodicTx(unsigned long channelID);
 	void StopPeriodicTx();
 	void SetRawMode(bool rawMode) { m_rawMode = rawMode; }
+	void SetJ2534ProtocolId(unsigned long id) { m_j2534ProtocolID = id; }
 
 protected:
 	void GenerateStatusEvent(PDU_EVENT_ITEM*& pEvt);
@@ -57,6 +58,7 @@ protected:
 	void* m_pCoPTag;
 
 	unsigned long m_protocolID;
+	unsigned long m_j2534ProtocolID;
 	bool m_rawMode;
 	std::atomic<T_PDU_ERR_EVT> m_lastError;
 

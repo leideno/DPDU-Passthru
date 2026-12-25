@@ -44,7 +44,7 @@ long ISO9141ComPrimitive::StartComm(unsigned long channelID, PDU_EVENT_ITEM*& pE
 
 	unsigned long dataSize = static_cast<unsigned long>(m_CoPData.size());
 	unsigned long txFlags = ApplyTxFlags();
-	PASSTHRU_MSG txMsg = { m_protocolID, 0, txFlags, 0, dataSize, dataSize };
+	PASSTHRU_MSG txMsg = { m_j2534ProtocolID, 0, txFlags, 0, dataSize, dataSize };
 	PASSTHRU_MSG rxMsg = { 0 };
 
 	memcpy(txMsg.Data, m_CoPData.data(), dataSize);
@@ -143,7 +143,7 @@ long ISO9141ComPrimitive::SendRecv(unsigned long channelID, PDU_EVENT_ITEM*& pEv
 
 		unsigned long dataSize = static_cast<unsigned long>(m_CoPData.size());
 		unsigned long txFlags = ApplyTxFlags();
-		PASSTHRU_MSG txMsg = { m_protocolID, 0, txFlags, 0, dataSize, dataSize };
+		PASSTHRU_MSG txMsg = { m_j2534ProtocolID, 0, txFlags, 0, dataSize, dataSize };
 
 		memcpy(txMsg.Data, m_CoPData.data(), dataSize);
 
@@ -234,6 +234,7 @@ std::vector<UNUM8> data = { 0x81, 0x00, 0xf1, 0x81, 0x00 };
 
 		auto cop = std::make_shared<ISO9141ComPrimitive>(PDU_COPT_STARTCOMM, static_cast<UNUM32>(data.size()), data.data(), &ctrlData, nullptr, m_protocolID);
 		cop->SetRawMode(m_rawMode);
+		cop->SetJ2534ProtocolId(m_j2534ProtocolID);
 
 		PDU_EVENT_ITEM* pEvt = nullptr;
 		ret = cop->StartComm(channelID, pEvt);

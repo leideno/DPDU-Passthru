@@ -100,7 +100,7 @@ long ISO15765ComPrimitive::StartComm(unsigned long channelID, PDU_EVENT_ITEM*& p
 	unsigned long numMsgs = 1;
 	unsigned long dataSize = static_cast<unsigned long>(firstFrame.size());
 	unsigned long txFlags = ApplyTxFlags();
-	PASSTHRU_MSG txMsg = { m_protocolID, 0, txFlags, 0, dataSize, dataSize };
+	PASSTHRU_MSG txMsg = { m_j2534ProtocolID, 0, txFlags, 0, dataSize, dataSize };
 	memcpy(txMsg.Data, firstFrame.data(), dataSize);
 	LogFrame("TX", firstFrame);
 
@@ -179,7 +179,7 @@ long ISO15765ComPrimitive::SendRecv(unsigned long channelID, PDU_EVENT_ITEM*& pE
 			unsigned long numMsgs = 1;
 			unsigned long dataSize = static_cast<unsigned long>(firstFrame.size());
 			unsigned long txFlags = ApplyTxFlags();
-			PASSTHRU_MSG txMsg = { m_protocolID, 0, txFlags, 0, dataSize, dataSize };
+			PASSTHRU_MSG txMsg = { m_j2534ProtocolID, 0, txFlags, 0, dataSize, dataSize };
 			memcpy(txMsg.Data, firstFrame.data(), dataSize);
 			LogFrame("TX", firstFrame);
 			ret = _PassThruWriteMsgs(channelID, &txMsg, &numMsgs, TIMEOUT_MS);

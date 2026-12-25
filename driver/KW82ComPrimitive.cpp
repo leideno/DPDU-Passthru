@@ -90,7 +90,7 @@ long KW82ComPrimitive::StopComm(unsigned long channelID, PDU_EVENT_ITEM*& pEvt)
 
 	LOGGER.logInfo("ComPrimitive/StopComm", "Terminating session");
 	unsigned long dataSize = 4;
-	PASSTHRU_MSG txMsg = { m_protocolID, 0, 0, 0, dataSize, dataSize };
+	PASSTHRU_MSG txMsg = { m_j2534ProtocolID, 0, 0, 0, dataSize, dataSize };
 	txMsg.Data[0] = 0x02;
 	txMsg.Data[1] = 0xB2;
 	txMsg.Data[2] = 0x00;
@@ -177,7 +177,7 @@ long KW82ComPrimitive::SendRecv(unsigned long channelID, PDU_EVENT_ITEM*& pEvt)
 
 		unsigned long dataSize = static_cast<unsigned long>(m_CoPData.size());
 		unsigned long txFlags = ApplyTxFlags();
-		PASSTHRU_MSG txMsg = { m_protocolID, 0, txFlags, 0, dataSize, dataSize };
+		PASSTHRU_MSG txMsg = { m_j2534ProtocolID, 0, txFlags, 0, dataSize, dataSize };
 
 		memcpy(txMsg.Data, m_CoPData.data(), dataSize);
 

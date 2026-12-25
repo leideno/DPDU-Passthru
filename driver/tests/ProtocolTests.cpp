@@ -758,6 +758,18 @@ bool TestJ2534PinSelection()
     unsigned long channelID = g_mockDevice->channels.begin()->first;
     TEST_ASSERT_EQ(g_mockDevice->channels[channelID]->protocolID, (unsigned long)ISO15765_PS, "ISO15765_PS protocol used");
     TEST_ASSERT_EQ(g_mockDevice->channels[channelID]->config[J1962_PINS], (unsigned long)0x030B, "J1962_PINS = 0x030B (3/11)");
+
+    PDU_COP_CTRL_DATA ctrl = {};
+    ctrl.NumSendCycles = 1;
+    std::vector<UNUM8> frame = { 0x00, 0x00, 0x07, 0xFF, 0x02, 0x10, 0x01 };
+    ISO15765ComPrimitive cop(PDU_COPT_SENDRECV, (UNUM32)frame.size(), frame.data(), &ctrl, nullptr, ISO15765);
+    cop.SetRawMode(true);
+    cop.SetJ2534ProtocolId(cll.GetJ2534ProtocolId());
+    PDU_EVENT_ITEM* pEvt = nullptr;
+    cop.SendRecv(channelID, pEvt);
+    TEST_ASSERT_EQ(g_mockDevice->channels[channelID]->txHistory.back().msg.ProtocolID,
+        (unsigned long)ISO15765_PS, "TX message uses connected _PS ProtocolID");
+    TestPDUDestroyItem(reinterpret_cast<PDU_ITEM*>(pEvt));
     cll.Disconnect();
 
     SetupMockJ2534();
