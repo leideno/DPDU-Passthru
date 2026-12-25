@@ -1,8 +1,8 @@
 # D-PDU Passthru
 
-A 32-bit **ISO 22900-2 (D-PDU API)** to **SAE J2534** shim. It lets D-PDU diagnostic applications talk to J2534-compatible pass-thru interfaces by implementing the D-PDU API in a standalone `DPDUPassthru.dll` with no vendor D-PDU installation required.
+A 32-bit **ISO 22900-2 (D-PDU API)** to **SAE J2534** shim. It lets D-PDU diagnostic applications talk to J2534-compatible pass-thru interfaces by implementing the D-PDU API in a standalone `DPDUPassthru.dll`.
 
-The primary validated host is **GM Tech2Win** (Saab OG9-5 / OG9-3), but the implementation follows ISO 22900-2 and SAE J2534-1/-2 rather than hard-coding Tech2Win behaviour.
+The primary validated host is **GM Tech2Win**, but the implementation follows ISO 22900-2 and SAE J2534-1/-2 rather than hard-coding Tech2Win behaviour.
 
 ## Status
 
@@ -30,7 +30,7 @@ Any 32-bit J2534 interface with K-Line (pin 7) support; J2534-2 `_PS` pin-switch
 ## Install
 
 1. Download a release zip or build locally (see below).
-2. Run `Install-DPDUPassthru.exe` (UAC elevation is requested on click), or use `make install` (or pass `INSTALL_ARGS=install` for a direct elevated install).
+2. Run `Install-DPDUPassthru.exe` (UAC elevation is requested on click), or use `make install` from an Elevated Command Prompt (Right click -> Run as Administrator).
 
 The installer (`Install-DPDUPassthru.exe`)
 * Installs `DPDUPassthru.dll` and `DPDUConfig.exe` to `C:\Program Files (x86)\D-PDU Passthru`.
@@ -38,11 +38,10 @@ The installer (`Install-DPDUPassthru.exe`)
 * Sets `HKLM\SOFTWARE\WOW6432Node\D-PDU API\Root File`.
 * Creates a default `%USERPROFILE%\.config\DPDUPassthru.ini` only if none exists (your settings are preserved on upgrades).
 * Creates a **D-PDU Passthru Config** desktop shortcut.
-* **Remove** deletes the installed files and shortcut, removes our XML entry (with backup), and clears the registry value when no other D-PDU entries remain. Settings and logs in `%USERPROFILE%` are kept.
-
+  
 ## Configuration
 
-Settings live in `%USERPROFILE%\.config\DPDUPassthru.ini` and can be edited with the **D-PDU Passthru Config** desktop utility:
+Settings live in `%USERPROFILE%\.config\DPDUPassthru.ini` and can be edited manually or with the **D-PDU Passthru Config** utility:
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -57,11 +56,13 @@ Settings live in `%USERPROFILE%\.config\DPDUPassthru.ini` and can be edited with
 * Errors are prefixed with a red **✗**, warnings with an orange **\***.
 * **Export CSV** / **Export JSON** save the structured trace (`timestamp, level, message`) to `%USERPROFILE%`; **Clear** empties the view.
 * Full activity log: `%USERPROFILE%\DPDUPassthru.log`.
-* Vehicle notes: on Saab OG9-5 / OG9-3, DLC pins **7 and 8 must be shorted** to reach all diagnostic modules.
+
+Vehicle note: Some vehicles will require **OBD-II 7 and 8 Pins** connected to reach all diagnostic modules. Mainly Saab but may include GM/Holden vehicles too.
 
 ## Build
 
-No Visual Studio installation is required. MinGW-w64 i686 is the default toolchain and produces a self-contained DLL (C/C++ runtime linked statically; only Windows system DLL dependencies).
+MinGW-w64 i686 is the default toolchain and produces a self-contained DLL (C/C++ runtime linked statically; only Windows system DLL dependencies). Download it here:
+`https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-i686-posix-dwarf-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.7z` or,
 
 ```bash
 # MSYS2 MinGW 32-bit shell
