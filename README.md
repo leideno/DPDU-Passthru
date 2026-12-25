@@ -30,16 +30,15 @@ Any 32-bit J2534 interface with K-Line (pin 7) support; J2534-2 `_PS` pin-switch
 ## Install
 
 1. Download a release zip or build locally (see below).
-2. Run `installer/install.bat` as Administrator (or `make install`, which elevates automatically).
+2. Run `install_tools.exe` (or `install.bat`) to open the installer window with **Install** and **Remove** buttons (UAC elevation is requested on click), or use `make install` for a direct elevated install.
 
-The installer:
+The installer (`install_tools.exe`, no PowerShell required):
 * Installs `driver.dll` and `ConfigApp.exe` to `C:\Program Files (x86)\D-PDU Passthru`.
 * Appends/updates the `DPDU_PASSTHRU` entry in `C:\Program Files (x86)\D-PDU API\pdu_api_root.xml` **with a timestamped backup**, preserving other vendors' entries and removing stale `DPDU_J2534` entries.
 * Sets `HKLM\SOFTWARE\WOW6432Node\D-PDU API\Root File`.
 * Creates a default `C:\Users\Public\dpdu_settings.ini` only if none exists (your settings are preserved on upgrades).
 * Creates a **D-PDU Passthru Config** desktop shortcut.
-
-To uninstall, delete the install directory, remove the `DPDU_PASSTHRU` entry from `pdu_api_root.xml` (using a backup), and delete the desktop shortcut.
+* **Remove** deletes the installed files and shortcut, removes our XML entry (with backup), and clears the registry value when no other D-PDU entries remain. Settings and logs in `C:\Users\Public` are kept.
 
 ## Configuration
 

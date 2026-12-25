@@ -39,14 +39,18 @@ TEST_TARGET := $(BUILD_DIR)/protocol_tests.exe
 CONFIG_TARGET := $(BUILD_DIR)/ConfigApp.exe
 CONFIG_SRCS := driver/driver-config-tool/ConfigApp.cpp
 CONFIG_RC := driver/driver-config-tool/ConfigApp.rc
+TOOLS_TARGET := $(BUILD_DIR)/install_tools.exe
+TOOLS_SRC := installer/install_tools.cpp
+INSTALL_DIR_WIN := $(shell cygpath -ws installer 2>/dev/null || echo installer)
 
 .PHONY: all test stage install clean
 
-all: $(TARGET) $(CONFIG_TARGET)
+all: $(TARGET) $(CONFIG_TARGET) $(TOOLS_TARGET)
 
-stage: $(TARGET) $(CONFIG_TARGET)
+stage: $(TARGET) $(CONFIG_TARGET) $(TOOLS_TARGET)
 	cp $(TARGET) installer/driver.dll
 	cp $(CONFIG_TARGET) installer/ConfigApp.exe
+	cp $(TOOLS_TARGET) installer/install_tools.exe
 
 $(BUILD_DIR)/version.h:
 	@mkdir -p $(BUILD_DIR)
@@ -71,12 +75,15 @@ $(CONFIG_TARGET): $(CONFIG_SRCS) $(BUILD_DIR)/ConfigApp.res.o $(BUILD_DIR)/versi
 	$(CXX) $(CXXFLAGS) -mwindows -municode $(CONFIG_SRCS) $(BUILD_DIR)/ConfigApp.res.o \
 		$(LDFLAGS) -o $@ -lcomctl32 -lgdi32
 
+$(TOOLS_TARGET): $(TOOLS_SRC) $(BUILD_DIR)/version.h
+	$(CXX) $(CXXFLAGS) -mwindows -municode $(TOOLS_SRC) $(LDFLAGS) -o $@ -lole32 -lshell32 -luuid
+
 test: $(TEST_TARGET)
 	$(TEST_TARGET)
 
-# Stage release files, then run the elevated installer (UAC prompt).
+# Stage release files, then run the self-elevating installer (UAC prompt).
 install: stage
-	powershell -NoProfile -ExecutionPolicy Bypass -File installer/run_install.ps1
+	$(TOOLS_TARGET) install $(INSTALL_DIR_WIN)
 
 clean:
 	rm -rf $(BUILD_DIR)

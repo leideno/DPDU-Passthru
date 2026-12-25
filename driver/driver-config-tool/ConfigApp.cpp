@@ -111,9 +111,11 @@ BOOL CALLBACK ConfigDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             g_settings.AutoRestartComm = (IsDlgButtonChecked(hwnd, IDC_CHECK_AUTO_RESTART) == BST_CHECKED);
             g_settings.ShowDebugWindow = (IsDlgButtonChecked(hwnd, IDC_CHECK_SHOW_DEBUG_WINDOW) == BST_CHECKED);
             g_settings.DebugTrafficEnabled = (IsDlgButtonChecked(hwnd, IDC_CHECK_DEBUG_TRAFFIC) == BST_CHECKED);
-            BOOL valid = FALSE;
-            UINT timeout = GetDlgItemInt(hwnd, IDC_EDIT_TRACE_TIMEOUT, &valid, FALSE);
-            g_settings.TraceCloseTimeout = (valid && timeout <= 3600) ? static_cast<int>(timeout) : 10;
+            {
+                BOOL valid = FALSE;
+                UINT timeout = GetDlgItemInt(hwnd, IDC_EDIT_TRACE_TIMEOUT, &valid, FALSE);
+                g_settings.TraceCloseTimeout = (valid && timeout <= 3600) ? static_cast<int>(timeout) : 10;
+            }
             
             SaveSettings();
             EndDialog(hwnd, IDOK);

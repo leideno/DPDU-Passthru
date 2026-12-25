@@ -83,6 +83,16 @@ if(WIN32 AND BUILD_CONFIG_TOOL)
     endif()
 endif()
 
+add_executable(install_tools WIN32 installer/install_tools.cpp)
+target_compile_definitions(install_tools PRIVATE ${DRIVER_DEFINITIONS})
+set_target_properties(install_tools PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+if(NOT MSVC)
+    target_link_options(install_tools PRIVATE
+        -municode -static -static-libgcc -static-libstdc++)
+endif()
+target_link_libraries(install_tools PRIVATE ole32 shell32 uuid)
+install(TARGETS install_tools RUNTIME DESTINATION .)
+
 option(BUILD_TESTS "Build the unit test suite" ON)
 if(BUILD_TESTS)
     enable_testing()

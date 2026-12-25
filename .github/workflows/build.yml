@@ -51,4 +51,4 @@ jobs:
     - name: Create Zip Archive
       shell: pwsh
       run: |
-        Compress-Archive -Path installer/driver.dll, installer/ConfigApp.exe, installer/install.bat, installer/install_xml.ps1, installer/install_shortcut.ps1, installer/run_install.ps1, installer/pdu_api_root.xml, installer/dpdu_settings.ini, installer/pdu.reg -DestinationPath dpdu-passthru-${{ env.BUILD_VERSION }}.zip
+        Compress-Archive -Path installer/driver.dll, installer/ConfigApp.exe, installer/install_tools.exe, installer/install.bat, installer/pdu_api_root.xml, installer/dpdu_settings.ini, installer/pdu.reg -DestinationPath dpdu-passthru-${{ env.BUILD_VERSION }}.zip
