@@ -7,17 +7,26 @@
 #include <string>
 #include <sstream>
 #include <iomanip>
+#include <future>
+#include <memory>
+#include <thread>
 
 namespace
 {
 	constexpr UINT kDebugTimerId = 1001;
 	constexpr UINT kAppendMessage = WM_APP + 1;
+	constexpr UINT kQuitMessage = WM_APP + 2;
 	const wchar_t* kWindowClassName = L"DPDUShimDebugWindow";
+	constexpr size_t kMaxQueuedLines = 5000;
+	constexpr int kMaxEditChars = 100000;
 
-	HWND g_windowHandle = nullptr;
-	HWND g_editHandle = nullptr;
+	std::mutex g_lifecycleMutex;
+	std::mutex g_windowMutex;
 	std::mutex g_queueMutex;
 	std::queue<std::string> g_logQueue;
+	HWND g_windowHandle = nullptr;
+	HWND g_editHandle = nullptr;
+	std::thread g_uiThread;
 
 	std::wstring ToWide(const std::string& value)
 	{
@@ -41,35 +50,37 @@ namespace
 
 	void DrainQueue()
 	{
-		if (g_editHandle == nullptr)
+		HWND edit = g_editHandle;
+		if (edit == nullptr)
 		{
 			return;
 		}
 
-		while (true)
+		// Batch all pending lines into one EM_REPLACESEL to avoid O(n^2) appending.
+		std::string batch;
 		{
-			std::string line;
+			std::lock_guard<std::mutex> lock(g_queueMutex);
+			while (!g_logQueue.empty())
 			{
-				std::lock_guard<std::mutex> lock(g_queueMutex);
-				if (g_logQueue.empty())
-				{
-					break;
-				}
-
-				line = g_logQueue.front();
+				batch += g_logQueue.front();
+				batch += "\r\n";
 				g_logQueue.pop();
 			}
-
-			if (line.empty())
-			{
-				continue;
-			}
-
-			const std::wstring wide = ToWide(line + "\r\n");
-			const int length = GetWindowTextLengthW(g_editHandle);
-			SendMessageW(g_editHandle, EM_SETSEL, static_cast<WPARAM>(length), static_cast<LPARAM>(length));
-			SendMessageW(g_editHandle, EM_REPLACESEL, FALSE, reinterpret_cast<LPARAM>(wide.c_str()));
 		}
+		if (batch.empty())
+		{
+			return;
+		}
+
+		if (GetWindowTextLengthW(edit) > kMaxEditChars)
+		{
+			SendMessageW(edit, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(L""));
+		}
+
+		const std::wstring wide = ToWide(batch);
+		const int length = GetWindowTextLengthW(edit);
+		SendMessageW(edit, EM_SETSEL, static_cast<WPARAM>(length), static_cast<LPARAM>(length));
+		SendMessageW(edit, EM_REPLACESEL, FALSE, reinterpret_cast<LPARAM>(wide.c_str()));
 	}
 
 	LRESULT CALLBACK DebugWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
@@ -110,6 +121,9 @@ namespace
 		case kAppendMessage:
 			DrainQueue();
 			return 0;
+		case kQuitMessage:
+			PostQuitMessage(0);
+			return 0;
 		case WM_TIMER:
 			if (wParam == kDebugTimerId)
 			{
@@ -121,8 +135,12 @@ namespace
 			return 0;
 		case WM_DESTROY:
 			KillTimer(hwnd, kDebugTimerId);
-			g_windowHandle = nullptr;
-			g_editHandle = nullptr;
+			{
+				std::lock_guard<std::mutex> lock(g_windowMutex);
+				g_windowHandle = nullptr;
+				g_editHandle = nullptr;
+			}
+			PostQuitMessage(0);
 			return 0;
 		default:
 			return DefWindowProcW(hwnd, message, wParam, lParam);
@@ -130,61 +148,105 @@ namespace
 
 		return 0;
 	}
+
+	HWND GetWindow()
+	{
+		std::lock_guard<std::mutex> lock(g_windowMutex);
+		return g_windowHandle;
+	}
+
+	void WindowThread(std::shared_ptr<std::promise<bool>> ready)
+	{
+		WNDCLASSEXW wc = {};
+		wc.cbSize = sizeof(wc);
+		wc.lpfnWndProc = DebugWndProc;
+		wc.hInstance = GetModuleHandleW(nullptr);
+		wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+		wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+		wc.lpszClassName = kWindowClassName;
+
+		const ATOM classAtom = RegisterClassExW(&wc);
+		HWND hwnd = nullptr;
+		if (classAtom != 0 || GetLastError() == ERROR_CLASS_ALREADY_EXISTS)
+		{
+			hwnd = CreateWindowExW(
+				0,
+				kWindowClassName,
+				L"D-PDU Shim Trace",
+				WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+				CW_USEDEFAULT,
+				CW_USEDEFAULT,
+				960,
+				600,
+				nullptr,
+				nullptr,
+				GetModuleHandleW(nullptr),
+				nullptr);
+		}
+
+		const bool created = (hwnd != nullptr);
+		if (created)
+		{
+			{
+				std::lock_guard<std::mutex> lock(g_windowMutex);
+				g_windowHandle = hwnd;
+			}
+			SetTimer(hwnd, kDebugTimerId, 100, nullptr);
+			DrainQueue();
+		}
+		ready->set_value(created);
+		if (!created)
+		{
+			return;
+		}
+
+		// Own message pump: the D-PDU host may call PDUConstruct from any thread.
+		MSG msg = {};
+		while (GetMessageW(&msg, nullptr, 0, 0) > 0)
+		{
+			DispatchMessageW(&msg);
+		}
+
+		{
+			std::lock_guard<std::mutex> lock(g_windowMutex);
+			g_windowHandle = nullptr;
+			g_editHandle = nullptr;
+		}
+	}
 }
 
 bool DebugWindow::Create()
 {
-	if (g_windowHandle != nullptr)
+	std::lock_guard<std::mutex> lock(g_lifecycleMutex);
+	if (GetWindow() != nullptr)
 	{
-		ShowWindow(g_windowHandle, SW_SHOW);
+		ShowWindow(GetWindow(), SW_SHOW);
 		return true;
 	}
 
-	WNDCLASSEXW wc = {};
-	wc.cbSize = sizeof(wc);
-	wc.lpfnWndProc = DebugWndProc;
-	wc.hInstance = GetModuleHandleW(nullptr);
-	wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-	wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
-	wc.lpszClassName = kWindowClassName;
-
-	const ATOM classAtom = RegisterClassExW(&wc);
-	if (classAtom == 0 && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
+	auto ready = std::make_shared<std::promise<bool>>();
+	auto future = ready->get_future();
+	g_uiThread = std::thread(WindowThread, ready);
+	if (!future.get())
 	{
+		g_uiThread.join();
 		return false;
 	}
-
-	g_windowHandle = CreateWindowExW(
-		0,
-		kWindowClassName,
-		L"D-PDU Shim Trace",
-		WS_OVERLAPPEDWINDOW | WS_VISIBLE,
-		CW_USEDEFAULT,
-		CW_USEDEFAULT,
-		960,
-		600,
-		nullptr,
-		nullptr,
-		GetModuleHandleW(nullptr),
-		nullptr);
-
-	if (g_windowHandle == nullptr)
-	{
-		return false;
-	}
-
-	SetTimer(g_windowHandle, kDebugTimerId, 100, nullptr);
 	return true;
 }
 
 void DebugWindow::Destroy()
 {
-	if (g_windowHandle != nullptr)
+	std::lock_guard<std::mutex> lock(g_lifecycleMutex);
+	HWND hwnd = GetWindow();
+	if (g_uiThread.joinable())
 	{
-		DestroyWindow(g_windowHandle);
-		g_windowHandle = nullptr;
+		if (hwnd != nullptr)
+		{
+			PostMessageW(hwnd, kQuitMessage, 0, 0);
+		}
+		g_uiThread.join();
 	}
-	g_editHandle = nullptr;
 }
 
 void DebugWindow::AppendLog(const std::string& message)
@@ -196,12 +258,17 @@ void DebugWindow::AppendLog(const std::string& message)
 
 	{
 		std::lock_guard<std::mutex> lock(g_queueMutex);
+		if (g_logQueue.size() >= kMaxQueuedLines)
+		{
+			g_logQueue.pop();
+		}
 		g_logQueue.push(message);
 	}
 
-	if (g_windowHandle != nullptr)
+	HWND hwnd = GetWindow();
+	if (hwnd != nullptr)
 	{
-		PostMessageW(g_windowHandle, kAppendMessage, 0, 0);
+		PostMessageW(hwnd, kAppendMessage, 0, 0);
 	}
 }
 
@@ -224,7 +291,8 @@ void DebugWindow::LogTraffic(const char* direction, const void* data, size_t len
 
 void DebugWindow::SetVisible(bool visible)
 {
-	if (g_windowHandle == nullptr)
+	HWND hwnd = GetWindow();
+	if (hwnd == nullptr)
 	{
 		if (visible)
 		{
@@ -235,12 +303,13 @@ void DebugWindow::SetVisible(bool visible)
 		return;
 	}
 
-	ShowWindow(g_windowHandle, visible ? SW_SHOW : SW_HIDE);
+	ShowWindow(hwnd, visible ? SW_SHOW : SW_HIDE);
 	Settings::ShowDebugWindow = visible;
 	Settings::Save();
 }
 
 bool DebugWindow::IsVisible()
 {
-	return g_windowHandle != nullptr && IsWindowVisible(g_windowHandle);
+	HWND hwnd = GetWindow();
+	return hwnd != nullptr && IsWindowVisible(hwnd);
 }

@@ -31,11 +31,13 @@ if errorlevel 1 (
 	exit /b 1
 )
 
-xcopy /s/y "dpdu_settings.ini" "C:\Users\Public"
-if errorlevel 1 (
-	echo Error copying dpdu_settings.ini
-	pause
-	exit /b 1
+if not exist "C:\Users\Public\dpdu_settings.ini" (
+	xcopy /s/y "dpdu_settings.ini" "C:\Users\Public"
+	if errorlevel 1 (
+		echo Error copying dpdu_settings.ini
+		pause
+		exit /b 1
+	)
 )
 
 echo Install complete!
