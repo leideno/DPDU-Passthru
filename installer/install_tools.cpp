@@ -431,6 +431,12 @@ namespace
 			CreateWindowExW(0, L"STATIC", intro, WS_CHILD | WS_VISIBLE | SS_LEFT,
 				16, 16, 380, 22, hwnd, nullptr, nullptr, nullptr);
 			SetDlgItemTextW(hwnd, kIdStatus, L"Ready. Choose Install or Remove (administrator rights required).");
+			HICON hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(101));
+			if (hIcon != nullptr)
+			{
+				SendMessageW(hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(hIcon));
+				SendMessageW(hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(hIcon));
+			}
 			break;
 		}
 		case WM_COMMAND:

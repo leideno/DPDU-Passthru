@@ -41,6 +41,8 @@ CONFIG_SRCS := driver/driver-config-tool/ConfigApp.cpp
 CONFIG_RC := driver/driver-config-tool/ConfigApp.rc
 TOOLS_TARGET := $(BUILD_DIR)/install_tools.exe
 TOOLS_SRC := installer/install_tools.cpp
+TOOLS_RC := installer/install_tools.rc
+TOOLS_RES := $(BUILD_DIR)/install_tools.res.o
 INSTALL_DIR_WIN := $(shell cygpath -ws installer 2>/dev/null || echo installer)
 
 .PHONY: all test stage install clean
@@ -75,8 +77,12 @@ $(CONFIG_TARGET): $(CONFIG_SRCS) $(BUILD_DIR)/ConfigApp.res.o $(BUILD_DIR)/versi
 	$(CXX) $(CXXFLAGS) -mwindows -municode $(CONFIG_SRCS) $(BUILD_DIR)/ConfigApp.res.o \
 		$(LDFLAGS) -o $@ -lcomctl32 -lgdi32
 
-$(TOOLS_TARGET): $(TOOLS_SRC) $(BUILD_DIR)/version.h
-	$(CXX) $(CXXFLAGS) -mwindows -municode $(TOOLS_SRC) $(LDFLAGS) -o $@ -lole32 -lshell32 -luuid
+$(TOOLS_RES): $(TOOLS_RC) installer/install_tools.ico
+	@mkdir -p $(dir $@)
+	windres -I installer $< $@
+
+$(TOOLS_TARGET): $(TOOLS_SRC) $(TOOLS_RES) $(BUILD_DIR)/version.h
+	$(CXX) $(CXXFLAGS) -mwindows -municode $(TOOLS_SRC) $(TOOLS_RES) $(LDFLAGS) -o $@ -lole32 -lshell32 -luuid
 
 test: $(TEST_TARGET)
 	$(TEST_TARGET)

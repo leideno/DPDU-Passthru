@@ -83,7 +83,10 @@ if(WIN32 AND BUILD_CONFIG_TOOL)
     endif()
 endif()
 
-add_executable(install_tools WIN32 installer/install_tools.cpp)
+add_executable(install_tools WIN32
+    installer/install_tools.cpp
+    installer/install_tools.rc
+    installer/install_tools.ico)
 target_compile_definitions(install_tools PRIVATE ${DRIVER_DEFINITIONS})
 set_target_properties(install_tools PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 if(NOT MSVC)
