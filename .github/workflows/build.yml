@@ -1,0 +1,54 @@
+name: Build dpdu-passthru
+
+on:
+  push:
+    branches:
+      - master
+      - ci_test
+      - feature/*
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write  # Required for creating a release
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+
+    - name: Setup MinGW-w64 (32-bit)
+      uses: msys2/setup-msys2@v2
+      with:
+        msystem: MINGW32
+        update: true
+        install: >-
+          git
+          make
+          mingw-w64-i686-gcc
+
+    - name: Get Version Info
+      run: |
+        VERSION=$(git describe --tags --always --dirty)
+        echo "BUILD_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+    - name: Build driver.dll
+      run: make BUILD_VERSION="$BUILD_VERSION"
+
+    - name: Run Unit Tests
+      run: make test BUILD_VERSION="$BUILD_VERSION"
+
+    - name: Stage installer DLL
+      run: make install BUILD_VERSION="$BUILD_VERSION"
+
+    - name: Create Zip Archive
+      shell: pwsh
+      run: |
+        Compress-Archive -Path installer/driver.dll, installer/install.bat, installer/install_xml.ps1, installer/pdu_api_root.xml, installer/dpdu_settings.ini, installer/pdu.reg -DestinationPath dpdu-passthru-${{ env.BUILD_VERSION }}.zip

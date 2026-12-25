@@ -1,0 +1,21 @@
+# Build artifacts
+build/
+**/*.o
+**/Debug/
+**/Release/
+**/x64/
+**/*.pdb
+**/*.exp
+**/*.lib
+**/*.dll
+**/*.exe
+**/*.obj
+**/*.iobj
+**/*.ipdb
+**/*.tlog
+**/*.lastbuildstate
+
+# IDE
+*.user
+.vs/
+"

@@ -1,0 +1,105 @@
+// Microsoft Visual C++ generated resource script.
+//
+#define IDD_CONFIG_DIALOG               101
+#define IDC_STATIC_GROUP1               1001
+#define IDC_STATIC_GROUP2               1002
+#define IDC_CHECK_DISABLE_TESTER_PRESENT 1003
+#define IDC_CHECK_FIX_TESTER_DEST       1004
+#define IDC_CHECK_AUTO_RESTART          1005
+#define IDC_CHECK_SHOW_DEBUG_WINDOW     1006
+#define IDC_CHECK_DEBUG_TRAFFIC         1007
+#define IDC_STATIC_DEBUG_HINT           1008
+#define IDC_STATIC_INI_PATH             1009
+
+#define APSTUDIO_READONLY_SYMBOLS
+/////////////////////////////////////////////////////////////////////////////
+//
+// Generated from the TEXTINCLUDE 2 resource.
+//
+#include <windows.h>
+
+/////////////////////////////////////////////////////////////////////////////
+#undef APSTUDIO_READONLY_SYMBOLS
+
+/////////////////////////////////////////////////////////////////////////////
+// English (United States) resources
+
+#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_ENU)
+#ifdef _WIN32
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+#pragma code_page(1252)
+#endif //_WIN32
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Dialog
+//
+
+IDD_CONFIG_DIALOG DIALOGEX 0, 0, 320, 240
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "D-PDU Passthru Configuration"
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    GROUPBOX        "Tester Present",IDC_STATIC_GROUP1,7,7,306,58
+    CONTROL         "Disable Tester Present (0x3E/0x41)",IDC_CHECK_DISABLE_TESTER_PRESENT,
+                    "Button",BS_AUTOCHECKBOX | WS_TABSTOP,14,20,200,10
+    CONTROL         "Fix Tester Present Destination",IDC_CHECK_FIX_TESTER_DEST,
+                    "Button",BS_AUTOCHECKBOX | WS_TABSTOP,14,35,200,10
+    CONTROL         "Auto-Restart Communication",IDC_CHECK_AUTO_RESTART,
+                    "Button",BS_AUTOCHECKBOX | WS_TABSTOP,14,50,200,10
+                    
+    GROUPBOX        "Debug Options",IDC_STATIC_GROUP2,7,70,306,75
+    CONTROL         "Show Debug Window",IDC_CHECK_SHOW_DEBUG_WINDOW,
+                    "Button",BS_AUTOCHECKBOX | WS_TABSTOP,14,83,200,10
+    CONTROL         "Log RX/TX Traffic (Hex)",IDC_CHECK_DEBUG_TRAFFIC,
+                    "Button",BS_AUTOCHECKBOX | WS_TABSTOP,14,98,200,10
+    CONTROL         "Enables detailed logging of all CAN/ISO-TP/KWP frames to dpdu_activity.log",IDC_STATIC_DEBUG_HINT,
+                    "Static",SS_LEFT | WS_GROUP,20,113,280,25
+                    
+    DEFPUSHBUTTON   "OK",IDOK,200,160,50,14
+    PUSHBUTTON      "Cancel",IDCANCEL,260,160,50,14
+    
+    LTEXT           "Settings saved to: C:\\Users\\Public\\dpdu_settings.ini",IDC_STATIC_INI_PATH,
+                    7,185,300,8
+END
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// DESIGNINFO
+//
+
+#ifdef APSTUDIO_INVOKED
+GUIDELINES DESIGNINFO
+BEGIN
+    IDD_CONFIG_DIALOG, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 313
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 233
+    END
+END
+#endif // APSTUDIO_INVOKED
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// TEXTINCLUDE
+//
+
+1 TEXTINCLUDE
+BEGIN
+    "#include <windows.h>\r\n\0"
+END
+
+2 TEXTINCLUDE
+BEGIN
+    "#include <windows.h>\r\n\0"
+END
+
+3 TEXTINCLUDE
+BEGIN
+    "\r\n\0"
+END
+
+#endif // English (United States) resources
+/////////////////////////////////////////////////////////////////////////////

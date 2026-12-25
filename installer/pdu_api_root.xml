@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- D-PDU-API root file -->
+<MVCI_PDU_API_ROOT xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="C:\ProgramData\D-PDU API\xsd.xsd" MVCI_PART2_STANDARD_VERSION="2.2.0">
+  <MVCI_PDU_API>
+    <SHORT_NAME>DPDU_J2534</SHORT_NAME>
+    <DESCRIPTION>D-PDU-to-J2534 Implementation</DESCRIPTION>
+    <SUPPLIER_NAME>github.com/JohnJocke</SUPPLIER_NAME>
+    <LIBRARY_FILE URI="file://C:\Program Files (x86)\dpdu_j2534\driver.dll"/>
+  </MVCI_PDU_API>
+</MVCI_PDU_API_ROOT>

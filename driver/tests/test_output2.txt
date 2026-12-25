@@ -1,0 +1,108 @@
+Starting D-PDU Passthru Unit Tests...
+
+>>> Running Simple Test <<<
+  Calling test function...
+  About to call testFunc()
+  Simple test running...
+  testFunc() returned: 1
+>>> Simple Test PASSED <<<
+
+>>> Running ISO15765 First Frame <<<
+  Calling test function...
+  About to call testFunc()
+
+=== Test ISO15765 First Frame ===
+  Creating CLL...
+  CreateTestCLL: Setting up mock J2534...
+  CreateTestCLL: Mock J2534 setup done
+  CreateTestCLL: Opening device...
+  CreateTestCLL: Device opened, deviceID=1
+  CreateTestCLL: Creating CLL...
+  CreateTestCLL: CLL created
+  CreateTestCLL: Connecting...
+  MockPassThruConnect: DeviceID=1, ProtocolID=6
+  MockPassThruConnect: Success, channelID=1
+  CreateTestCLL: Connected, ret=0
+PASS: CLL Connect (expected STATUS_NOERROR, got ret)
+  CreateTestCLL: ChannelID=1
+  CLL created, channelID=1
+  Pushing RX message...
+  RX message pushed
+  Calling SendRecv...
+  SendRecv returned: 0
+PASS: SendRecv returns success (expected STATUS_NOERROR, got ret)
+PASS: Event generated
+  Destroying event item...
+PASS: Event type is RESULT (expected PDU_IT_RESULT, got pEvt->ItemType)
+PASS: Response has 3 bytes (expected 3, got pRes->NumDataBytes)
+PASS: Response byte 0 (expected 0x04, got pRes->pDataBytes[0])
+PASS: Response byte 1 (expected 0x05, got pRes->pDataBytes[1])
+PASS: Response byte 2 (expected 0x06, got pRes->pDataBytes[2])
+  Calling TestPDUDestroyItem...
+  TestPDUDestroyItem returned
+  Test finished, g_testFailed=0
+  Disconnecting CLL...
+  CLL disconnected
+  About to return from test, g_testFailed=0
+  About to return from test, g_testFailed=0
+  Returning: 1
+  testFunc() returned: 1
+>>> ISO15765 First Frame PASSED <<<
+
+>>> Running ISO15765 Multi-Frame <<<
+  Calling test function...
+  About to call testFunc()
+
+=== Test ISO15765 Multi-Frame ===
+  Creating CLL...
+  CreateTestCLL: Setting up mock J2534...
+  CreateTestCLL: Mock J2534 setup done
+  CreateTestCLL: Opening device...
+  CreateTestCLL: Device opened, deviceID=1
+  CreateTestCLL: Creating CLL...
+  CreateTestCLL: CLL created
+  CreateTestCLL: Connecting...
+  MockPassThruConnect: DeviceID=1, ProtocolID=6
+  MockPassThruConnect: Success, channelID=2
+  CreateTestCLL: Connected, ret=0
+PASS: CLL Connect (expected STATUS_NOERROR, got ret)
+  CreateTestCLL: ChannelID=2
+  CLL created, channelID=2
+  Pushing RX message...
+  RX message pushed
+  Calling SendRecv...
+  SendRecv returned: 0
+PASS: Multi-frame SendRecv returns success (expected STATUS_NOERROR, got ret)
+PASS: Event generated
+  Destroying event item...
+PASS: Reassembled response has 15 bytes (expected 15, got pRes->NumDataBytes)
+  Calling TestPDUDestroyItem...
+  TestPDUDestroyItem returned
+  Test finished, g_testFailed=0
+  Disconnecting CLL...
+  CLL disconnected
+  About to return from test, g_testFailed=0
+  Returning: 1
+  testFunc() returned: 1
+>>> ISO15765 Multi-Frame PASSED <<<
+
+>>> Running ISO14230 Checksum <<<
+  Calling test function...
+  About to call testFunc()
+
+=== Test ISO14230 Checksum ===
+  CreateTestCLL: Setting up mock J2534...
+  CreateTestCLL: Mock J2534 setup done
+  CreateTestCLL: Opening device...
+  CreateTestCLL: Device opened, deviceID=1
+  CreateTestCLL: Creating CLL...
+  CreateTestCLL: CLL created
+  CreateTestCLL: Connecting...
+  MockPassThruConnect: DeviceID=1, ProtocolID=4
+  MockPassThruConnect: Success, channelID=3
+  CreateTestCLL: Connected, ret=0
+PASS: CLL Connect (expected STATUS_NOERROR, got ret)
+  CreateTestCLL: ChannelID=3
+PASS: Checksum calculation (expected (UNUM8)(0x81 + 0x10 + 0xF1 + 0x81), got csum)
+FAIL: ISO14230 StartComm returns success (expected STATUS_NOERROR, got ret) at C:\Users\leide\Desktop\dpdu-passthru-master\tests\ProtocolTests.cpp:342
+FAIL: Event generated at C:\Users\leide\Desktop\dpdu-passthru-master\tests\ProtocolTests.cpp:343
