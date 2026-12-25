@@ -3,12 +3,14 @@
 #include "Logger.h"
 
 #include <windows.h>
+#include <string>
 
 #define SETTINGS_FILE "C:\\Users\\Public\\dpdu_settings.ini"
 
 bool Settings::DisableTesterpresent = false;
 bool Settings::FixTesterpresentDestination = false;
 bool Settings::AutoRestartComm = false;
+int Settings::TraceCloseTimeout = 10;
 bool Settings::ShowDebugWindow = true;
 bool Settings::DebugTrafficEnabled = false;
 
@@ -19,7 +21,13 @@ void Settings::Load()
     AutoRestartComm = GetPrivateProfileIntA("Settings", "AutoRestartComm", 0, SETTINGS_FILE);
     ShowDebugWindow = GetPrivateProfileIntA("Settings", "ShowDebugWindow", 1, SETTINGS_FILE);
     DebugTrafficEnabled = GetPrivateProfileIntA("Settings", "DebugTrafficEnabled", 0, SETTINGS_FILE);
+    TraceCloseTimeout = GetPrivateProfileIntA("Settings", "TraceCloseTimeout", 10, SETTINGS_FILE);
+    if (TraceCloseTimeout < 0 || TraceCloseTimeout > 3600)
+    {
+        TraceCloseTimeout = 10;
+    }
 
+    LOGGER.logInfo("Settings", "TraceCloseTimeout: %d", TraceCloseTimeout);
     LOGGER.logInfo("Settings", "DisableTesterpresent: %d", DisableTesterpresent);
     LOGGER.logInfo("Settings", "FixTesterpresentDestination: %d", FixTesterpresentDestination);
     LOGGER.logInfo("Settings", "AutoRestartComm: %d", AutoRestartComm);
@@ -35,6 +43,7 @@ void Settings::Save()
     WritePrivateProfileStringA("Settings", "AutoRestartComm", AutoRestartComm ? "1" : "0", SETTINGS_FILE);
     WritePrivateProfileStringA("Settings", "ShowDebugWindow", ShowDebugWindow ? "1" : "0", SETTINGS_FILE);
     WritePrivateProfileStringA("Settings", "DebugTrafficEnabled", DebugTrafficEnabled ? "1" : "0", SETTINGS_FILE);
+    WritePrivateProfileStringA("Settings", "TraceCloseTimeout", std::to_string(TraceCloseTimeout).c_str(), SETTINGS_FILE);
 }
 
 void Settings::SetDisableTesterpresent(bool value)
@@ -64,6 +73,12 @@ void Settings::SetShowDebugWindow(bool value)
 void Settings::SetDebugTrafficEnabled(bool value)
 {
     DebugTrafficEnabled = value;
+    Save();
+}
+
+void Settings::SetTraceCloseTimeout(int value)
+{
+    TraceCloseTimeout = (value >= 0 && value <= 3600) ? value : 10;
     Save();
 }
 

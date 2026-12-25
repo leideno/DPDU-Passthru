@@ -22,6 +22,8 @@
 #define IDC_CHECK_DEBUG_TRAFFIC         1007
 #define IDC_STATIC_DEBUG_HINT           1008
 #define IDC_STATIC_INI_PATH             1009
+#define IDC_STATIC_TRACE_TIMEOUT        1010
+#define IDC_EDIT_TRACE_TIMEOUT          1011
 
 #define SETTINGS_FILE "C:\\Users\\Public\\dpdu_settings.ini"
 
@@ -32,6 +34,7 @@ struct AppSettings
     bool AutoRestartComm = false;
     bool ShowDebugWindow = true;
     bool DebugTrafficEnabled = false;
+    int TraceCloseTimeout = 10;
 };
 
 AppSettings g_settings;
@@ -43,6 +46,11 @@ void LoadSettings()
     g_settings.AutoRestartComm = GetPrivateProfileIntA("Settings", "AutoRestartComm", 0, SETTINGS_FILE);
     g_settings.ShowDebugWindow = GetPrivateProfileIntA("Settings", "ShowDebugWindow", 1, SETTINGS_FILE);
     g_settings.DebugTrafficEnabled = GetPrivateProfileIntA("Settings", "DebugTrafficEnabled", 0, SETTINGS_FILE);
+    g_settings.TraceCloseTimeout = GetPrivateProfileIntA("Settings", "TraceCloseTimeout", 10, SETTINGS_FILE);
+    if (g_settings.TraceCloseTimeout < 0 || g_settings.TraceCloseTimeout > 3600)
+    {
+        g_settings.TraceCloseTimeout = 10;
+    }
 }
 
 void SaveSettings()
@@ -52,6 +60,7 @@ void SaveSettings()
     WritePrivateProfileStringA("Settings", "AutoRestartComm", g_settings.AutoRestartComm ? "1" : "0", SETTINGS_FILE);
     WritePrivateProfileStringA("Settings", "ShowDebugWindow", g_settings.ShowDebugWindow ? "1" : "0", SETTINGS_FILE);
     WritePrivateProfileStringA("Settings", "DebugTrafficEnabled", g_settings.DebugTrafficEnabled ? "1" : "0", SETTINGS_FILE);
+    WritePrivateProfileStringA("Settings", "TraceCloseTimeout", std::to_string(g_settings.TraceCloseTimeout).c_str(), SETTINGS_FILE);
 }
 
 BOOL CALLBACK ConfigDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
@@ -68,6 +77,7 @@ BOOL CALLBACK ConfigDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         CheckDlgButton(hwnd, IDC_CHECK_AUTO_RESTART, g_settings.AutoRestartComm ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(hwnd, IDC_CHECK_SHOW_DEBUG_WINDOW, g_settings.ShowDebugWindow ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(hwnd, IDC_CHECK_DEBUG_TRAFFIC, g_settings.DebugTrafficEnabled ? BST_CHECKED : BST_UNCHECKED);
+        SetDlgItemInt(hwnd, IDC_EDIT_TRACE_TIMEOUT, g_settings.TraceCloseTimeout, FALSE);
         
         // Center dialog on screen
         {
@@ -101,6 +111,9 @@ BOOL CALLBACK ConfigDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             g_settings.AutoRestartComm = (IsDlgButtonChecked(hwnd, IDC_CHECK_AUTO_RESTART) == BST_CHECKED);
             g_settings.ShowDebugWindow = (IsDlgButtonChecked(hwnd, IDC_CHECK_SHOW_DEBUG_WINDOW) == BST_CHECKED);
             g_settings.DebugTrafficEnabled = (IsDlgButtonChecked(hwnd, IDC_CHECK_DEBUG_TRAFFIC) == BST_CHECKED);
+            BOOL valid = FALSE;
+            UINT timeout = GetDlgItemInt(hwnd, IDC_EDIT_TRACE_TIMEOUT, &valid, FALSE);
+            g_settings.TraceCloseTimeout = (valid && timeout <= 3600) ? static_cast<int>(timeout) : 10;
             
             SaveSettings();
             EndDialog(hwnd, IDOK);

@@ -10,7 +10,9 @@ public:
 	static void SetAutoRestartComm(bool value);
 	static void SetShowDebugWindow(bool value);
 	static void SetDebugTrafficEnabled(bool value);
+	static void SetTraceCloseTimeout(int value);
 
+	static int TraceCloseTimeout;
 	static bool DisableTesterpresent;
 	static bool FixTesterpresentDestination;
 	static bool AutoRestartComm;

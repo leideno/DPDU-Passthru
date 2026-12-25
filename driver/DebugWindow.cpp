@@ -69,7 +69,7 @@ namespace
 		{
 			g_autoClosePending = false;
 			KillTimer(hwnd, kAutoCloseTimerId);
-			SetWindowTextW(hwnd, L"D-PDU Shim Trace");
+			SetWindowTextW(hwnd, L"D-PDU Passthru Trace");
 			DebugWindow::AppendLog("[INFO ] Trace auto-close cancelled");
 		}
 	}
@@ -420,7 +420,7 @@ namespace
 				}
 				else
 				{
-					std::wstring title = L"D-PDU Shim Trace - closing in " +
+					std::wstring title = L"D-PDU Passthru Trace - closing in " +
 						std::to_wstring(remaining) + L"s (click to keep open)";
 					SetWindowTextW(hwnd, title.c_str());
 				}
@@ -469,7 +469,7 @@ namespace
 			hwnd = CreateWindowExW(
 				0,
 				kWindowClassName,
-				L"D-PDU Shim Trace",
+				L"D-PDU Passthru Trace",
 				WS_OVERLAPPEDWINDOW | WS_VISIBLE,
 				CW_USEDEFAULT,
 				CW_USEDEFAULT,
@@ -574,9 +574,10 @@ void DebugWindow::ScheduleClose(unsigned int seconds)
 	{
 		return;
 	}
+	// 0 disables auto-close (keep the trace window open indefinitely).
 	if (seconds == 0)
 	{
-		Destroy();
+		g_autoClosePending = false;
 		return;
 	}
 

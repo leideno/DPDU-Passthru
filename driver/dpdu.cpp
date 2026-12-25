@@ -270,8 +270,8 @@ T_PDU_ERROR __stdcall PDUDestruct()
 	}
 
 	// Keep the trace window alive briefly after the API session ends, with an
-	// abortable 10-second countdown so the user can inspect the final log lines.
-	DebugWindow::ScheduleClose(10);
+	// abortable countdown (Settings::TraceCloseTimeout; 0 = keep open).
+	DebugWindow::ScheduleClose(Settings::TraceCloseTimeout);
 
 	return PDU_STATUS_NOERROR;
 }

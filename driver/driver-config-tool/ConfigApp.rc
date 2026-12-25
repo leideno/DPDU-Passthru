@@ -13,6 +13,8 @@ IDI_APP_ICON ICON "ConfigApp.ico"
 #define IDC_CHECK_DEBUG_TRAFFIC         1007
 #define IDC_STATIC_DEBUG_HINT           1008
 #define IDC_STATIC_INI_PATH             1009
+#define IDC_STATIC_TRACE_TIMEOUT        1010
+#define IDC_EDIT_TRACE_TIMEOUT          1011
 
 #define APSTUDIO_READONLY_SYMBOLS
 /////////////////////////////////////////////////////////////////////////////
@@ -51,19 +53,22 @@ BEGIN
     CONTROL         "Auto-Restart Communication",IDC_CHECK_AUTO_RESTART,
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,14,50,200,10
                     
-    GROUPBOX        "Debug Options",IDC_STATIC_GROUP2,7,70,306,75
+    GROUPBOX        "Debug Options",IDC_STATIC_GROUP2,7,70,306,88
     CONTROL         "Show Debug Window",IDC_CHECK_SHOW_DEBUG_WINDOW,
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,14,83,200,10
     CONTROL         "Log RX/TX Traffic (Hex)",IDC_CHECK_DEBUG_TRAFFIC,
                     "Button",BS_AUTOCHECKBOX | WS_TABSTOP,14,98,200,10
+    LTEXT           "Auto-close trace after (seconds, 0 = keep open):",IDC_STATIC_TRACE_TIMEOUT,
+                    14,113,185,10
+    EDITTEXT        IDC_EDIT_TRACE_TIMEOUT,205,111,40,12,ES_AUTOHSCROLL | ES_NUMBER
     CONTROL         "Enables detailed logging of all CAN/ISO-TP/KWP frames to dpdu_activity.log",IDC_STATIC_DEBUG_HINT,
-                    "Static",SS_LEFT | WS_GROUP,20,113,280,25
+                    "Static",SS_LEFT | WS_GROUP,20,130,280,25
                     
-    DEFPUSHBUTTON   "OK",IDOK,200,160,50,14
-    PUSHBUTTON      "Cancel",IDCANCEL,260,160,50,14
+    DEFPUSHBUTTON   "OK",IDOK,200,170,50,14
+    PUSHBUTTON      "Cancel",IDCANCEL,260,170,50,14
     
     LTEXT           "Settings saved to: C:\\Users\\Public\\dpdu_settings.ini",IDC_STATIC_INI_PATH,
-                    7,185,300,8
+                    7,195,300,8
 END
 
 /////////////////////////////////////////////////////////////////////////////
