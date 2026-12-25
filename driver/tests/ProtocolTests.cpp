@@ -707,6 +707,40 @@ bool TestControlDataDeepCopy()
     return !g_testFailed;
 }
 
+// Regression test for the exported API path (catches lock-order deadlocks in PDUCreateComLogicalLink)
+bool TestApiComLogicalLinkLifecycle()
+{
+    std::cout << "\n=== Test API ComLogicalLink Lifecycle ===" << std::endl;
+    g_testFailed = false;
+
+    TEST_ASSERT_EQ(PDUConstruct(nullptr, nullptr), PDU_STATUS_NOERROR, "PDUConstruct succeeds");
+    TEST_ASSERT_EQ(PDUConstruct(nullptr, nullptr), PDU_ERR_SHARING_VIOLATION, "Second PDUConstruct rejected");
+
+    UNUM32 protoId = 0;
+    TEST_ASSERT_EQ(PDUGetObjectId(PDU_OBJT_PROTOCOL, (CHAR8*)"ISO_14230_3_on_ISO_14230_2", &protoId), PDU_STATUS_NOERROR, "PDUGetObjectId succeeds");
+    TEST_ASSERT_EQ(PDUGetObjectId(PDU_OBJT_PROTOCOL, (CHAR8*)"ISO_14230_3_on_ISO_14230_2", &protoId), PDU_STATUS_NOERROR, "PDUGetObjectId is idempotent");
+
+    TEST_ASSERT_EQ(PDUModuleConnect(0), PDU_STATUS_NOERROR, "PDUModuleConnect succeeds");
+
+    PDU_RSC_DATA rscData = {};
+    rscData.ProtocolId = protoId;
+    UNUM32 hCLL = PDU_HANDLE_UNDEF;
+    TEST_ASSERT_EQ(PDUCreateComLogicalLink(0, &rscData, 0, nullptr, &hCLL, nullptr), PDU_STATUS_NOERROR, "PDUCreateComLogicalLink succeeds");
+
+    TEST_ASSERT_EQ(PDUConnect(0, hCLL), PDU_STATUS_NOERROR, "PDUConnect succeeds");
+
+    T_PDU_STATUS status = PDU_MODST_NOT_AVAIL;
+    TEST_ASSERT_EQ(PDUGetStatus(0, hCLL, PDU_HANDLE_UNDEF, &status, nullptr, nullptr), PDU_STATUS_NOERROR, "PDUGetStatus succeeds");
+    TEST_ASSERT_EQ((int)status, (int)PDU_CLLST_ONLINE, "CLL is online");
+
+    TEST_ASSERT_EQ(PDUDisconnect(0, hCLL), PDU_STATUS_NOERROR, "PDUDisconnect succeeds");
+    TEST_ASSERT_EQ(PDUDestroyComLogicalLink(0, hCLL), PDU_STATUS_NOERROR, "PDUDestroyComLogicalLink succeeds");
+    TEST_ASSERT_EQ(PDUModuleDisconnect(0), PDU_STATUS_NOERROR, "PDUModuleDisconnect succeeds");
+    TEST_ASSERT_EQ(PDUDestruct(), PDU_STATUS_NOERROR, "PDUDestruct succeeds");
+
+    return !g_testFailed;
+}
+
 // Main test runner
 int main()
 {
@@ -753,6 +787,7 @@ int main()
     };
     
     runTest(simpleTest, "Simple Test");
+    runTest(TestApiComLogicalLinkLifecycle, "API ComLogicalLink Lifecycle");
     runTest(TestNullControlData, "Null Control Data");
     runTest(TestControlDataDeepCopy, "Control Data Deep Copy");
     runTest(TestISO15765_FirstFrame, "ISO15765 First Frame");

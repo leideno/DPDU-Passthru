@@ -3,7 +3,29 @@
 #include <windows.h>
 #include "j2534/shim_loader.h"
 
-bool shim_loadLibrary(LPCTSTR) { return false; }
-void shim_unloadLibrary() {}
-bool shim_hasLibraryLoaded() { return false; }
-void shim_enumPassThruInterfaces(std::set<cPassThruInfo>&) {}
+namespace
+{
+	bool g_loaded = false;
+}
+
+bool shim_loadLibrary(LPCTSTR)
+{
+	g_loaded = true;
+	return true;
+}
+
+void shim_unloadLibrary()
+{
+	g_loaded = false;
+}
+
+bool shim_hasLibraryLoaded()
+{
+	return g_loaded;
+}
+
+void shim_enumPassThruInterfaces(std::set<cPassThruInfo>& registryList)
+{
+	registryList.clear();
+	registryList.insert(cPassThruInfo(L"MockVendor", L"Mock VCI", L"mock.dll", L""));
+}

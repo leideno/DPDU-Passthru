@@ -20,7 +20,7 @@ else
   ARCH_FLAGS := -m32
 endif
 
-CXXFLAGS += -std=c++20 -O2 -Wall -Wextra -Wno-cast-function-type \
+CXXFLAGS += -std=c++20 -O2 -Wall -Wextra \
 	-Wno-missing-field-initializers -Wno-unused-parameter $(ARCH_FLAGS) \
 	-DWIN32 -D_WIN32_WINNT=0x0601 -DUNICODE -D_UNICODE \
 	-D_CRT_SECURE_NO_WARNINGS -DDRIVER_EXPORTS \
@@ -36,10 +36,13 @@ TEST_OBJS := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(TEST_SRCS))
 
 TARGET := $(BUILD_DIR)/driver.dll
 TEST_TARGET := $(BUILD_DIR)/protocol_tests.exe
+CONFIG_TARGET := $(BUILD_DIR)/ConfigApp.exe
+CONFIG_SRCS := driver/driver-config-tool/ConfigApp.cpp
+CONFIG_RC := driver/driver-config-tool/ConfigApp.rc
 
 .PHONY: all test install clean
 
-all: $(TARGET)
+all: $(TARGET) $(CONFIG_TARGET)
 
 $(BUILD_DIR)/version.h:
 	@mkdir -p $(BUILD_DIR)
@@ -56,11 +59,20 @@ $(TARGET): $(DLL_OBJS)
 $(TEST_TARGET): $(TEST_OBJS)
 	$(CXX) $(LDFLAGS) $(TEST_OBJS) -o $@ -lgdi32
 
+$(BUILD_DIR)/ConfigApp.res.o: $(CONFIG_RC)
+	@mkdir -p $(dir $@)
+	windres -I driver/driver-config-tool $< $@
+
+$(CONFIG_TARGET): $(CONFIG_SRCS) $(BUILD_DIR)/ConfigApp.res.o $(BUILD_DIR)/version.h
+	$(CXX) $(CXXFLAGS) -mwindows -municode $(CONFIG_SRCS) $(BUILD_DIR)/ConfigApp.res.o \
+		$(LDFLAGS) -o $@ -lcomctl32 -lgdi32
+
 test: $(TEST_TARGET)
 	$(TEST_TARGET)
 
-install: $(TARGET)
+install: $(TARGET) $(CONFIG_TARGET)
 	cp $(TARGET) installer/driver.dll
+	cp $(CONFIG_TARGET) installer/ConfigApp.exe
 
 clean:
 	rm -rf $(BUILD_DIR)

@@ -49,9 +49,9 @@ Tech2Win and J2534 interfaces are 32-bit.
 1. Install MSYS2 and the 32-bit MinGW toolchain:
    `pacman -S mingw-w64-i686-gcc make`
 2. From the repository root (in the MSYS2 MINGW32 shell):
-   * `make` — builds `build/driver.dll`
+   * `make` — builds `build/driver.dll` and `build/ConfigApp.exe` (settings editor)
    * `make test` — builds and runs the unit tests
-   * `make install` — copies `build/driver.dll` to `installer/driver.dll`
+   * `make install` — copies `build/driver.dll` and `build/ConfigApp.exe` to `installer/`
 3. Install the driver by running `installer/install.bat` (or `installer/install_dev.bat`) as administrator.
 
 CMake is also provided as an alternative:

@@ -1,6 +1,7 @@
 #include "MockJ2534.h"
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 #include <algorithm>
 
 MockDevice* g_mockDevice = nullptr;

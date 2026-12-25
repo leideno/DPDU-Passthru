@@ -19,6 +19,7 @@
 */
 
 #include <windows.h>
+#include <cstring>
 //#include "../pch.h"
 
 #ifndef _T
@@ -320,6 +321,21 @@ bool shim_checkAndAutoload(void)
 //	}
 }
 
+// Safely converts the generic FARPROC returned by GetProcAddress into a typed
+// J2534 function pointer without an incompatible function-pointer cast.
+template <typename Fn>
+static Fn GetTypedProcAddress(HINSTANCE hDLL, LPCSTR name)
+{
+	FARPROC addr = GetProcAddress(hDLL, name);
+	Fn fn = NULL;
+	static_assert(sizeof(fn) == sizeof(addr), "Function pointer representation differs from FARPROC");
+	if (addr != NULL)
+	{
+		std::memcpy(&fn, &addr, sizeof(fn));
+	}
+	return fn;
+}
+
 bool shim_loadLibrary(LPCTSTR szDLL)
 {
 	// Can't load a library if the string is NULL or empty
@@ -342,16 +358,16 @@ bool shim_loadLibrary(LPCTSTR szDLL)
 		return false;
 	}
 
-	PTOPEN openFn = (PTOPEN)GetProcAddress(dll, "PassThruOpen");
-	PTCLOSE closeFn = (PTCLOSE)GetProcAddress(dll, "PassThruClose");
-	PTCONNECT connectFn = (PTCONNECT)GetProcAddress(dll, "PassThruConnect");
-	PTDISCONNECT disconnectFn = (PTDISCONNECT)GetProcAddress(dll, "PassThruDisconnect");
-	PTREADMSGS readMsgsFn = (PTREADMSGS)GetProcAddress(dll, "PassThruReadMsgs");
-	PTWRITEMSGS writeMsgsFn = (PTWRITEMSGS)GetProcAddress(dll, "PassThruWriteMsgs");
-	PTSTARTMSGFILTER startFilterFn = (PTSTARTMSGFILTER)GetProcAddress(dll, "PassThruStartMsgFilter");
-	PTSTOPMSGFILTER stopFilterFn = (PTSTOPMSGFILTER)GetProcAddress(dll, "PassThruStopMsgFilter");
-	PTGETLASTERROR getLastErrorFn = (PTGETLASTERROR)GetProcAddress(dll, "PassThruGetLastError");
-	PTIOCTL ioctlFn = (PTIOCTL)GetProcAddress(dll, "PassThruIoctl");
+	PTOPEN openFn = GetTypedProcAddress<PTOPEN>(dll, "PassThruOpen");
+	PTCLOSE closeFn = GetTypedProcAddress<PTCLOSE>(dll, "PassThruClose");
+	PTCONNECT connectFn = GetTypedProcAddress<PTCONNECT>(dll, "PassThruConnect");
+	PTDISCONNECT disconnectFn = GetTypedProcAddress<PTDISCONNECT>(dll, "PassThruDisconnect");
+	PTREADMSGS readMsgsFn = GetTypedProcAddress<PTREADMSGS>(dll, "PassThruReadMsgs");
+	PTWRITEMSGS writeMsgsFn = GetTypedProcAddress<PTWRITEMSGS>(dll, "PassThruWriteMsgs");
+	PTSTARTMSGFILTER startFilterFn = GetTypedProcAddress<PTSTARTMSGFILTER>(dll, "PassThruStartMsgFilter");
+	PTSTOPMSGFILTER stopFilterFn = GetTypedProcAddress<PTSTOPMSGFILTER>(dll, "PassThruStopMsgFilter");
+	PTGETLASTERROR getLastErrorFn = GetTypedProcAddress<PTGETLASTERROR>(dll, "PassThruGetLastError");
+	PTIOCTL ioctlFn = GetTypedProcAddress<PTIOCTL>(dll, "PassThruIoctl");
 
 	// Verify mandatory J2534-1 entry points before committing to this DLL.
 	if (openFn == NULL || closeFn == NULL || connectFn == NULL || disconnectFn == NULL ||
@@ -369,12 +385,12 @@ bool shim_loadLibrary(LPCTSTR szDLL)
 	_PassThruDisconnect = disconnectFn;
 	_PassThruReadMsgs = readMsgsFn;
 	_PassThruWriteMsgs = writeMsgsFn;
-	_PassThruStartPeriodicMsg = (PTSTARTPERIODICMSG)GetProcAddress(hDLL, "PassThruStartPeriodicMsg");
-	_PassThruStopPeriodicMsg = (PTSTOPPERIODICMSG)GetProcAddress(hDLL, "PassThruStopPeriodicMsg");
+	_PassThruStartPeriodicMsg = GetTypedProcAddress<PTSTARTPERIODICMSG>(hDLL, "PassThruStartPeriodicMsg");
+	_PassThruStopPeriodicMsg = GetTypedProcAddress<PTSTOPPERIODICMSG>(hDLL, "PassThruStopPeriodicMsg");
 	_PassThruStartMsgFilter = startFilterFn;
 	_PassThruStopMsgFilter = stopFilterFn;
-	_PassThruSetProgrammingVoltage = (PTSETPROGRAMMINGVOLTAGE)GetProcAddress(hDLL, "PassThruSetProgrammingVoltage");
-	_PassThruReadVersion = (PTREADVERSION)GetProcAddress(hDLL, "PassThruReadVersion");
+	_PassThruSetProgrammingVoltage = GetTypedProcAddress<PTSETPROGRAMMINGVOLTAGE>(hDLL, "PassThruSetProgrammingVoltage");
+	_PassThruReadVersion = GetTypedProcAddress<PTREADVERSION>(hDLL, "PassThruReadVersion");
 	_PassThruGetLastError = getLastErrorFn;
 	_PassThruIoctl = ioctlFn;
 	fLibLoaded = true;

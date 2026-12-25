@@ -24,6 +24,13 @@ if errorlevel 1 (
 	exit /b 1
 )
 
+xcopy /s/y "ConfigApp.exe" "C:\Program Files (x86)\dpdu_j2534"
+if errorlevel 1 (
+	echo Error copying ConfigApp.exe
+	pause
+	exit /b 1
+)
+
 xcopy /s/y "dpdu_settings.ini" "C:\Users\Public"
 if errorlevel 1 (
 	echo Error copying dpdu_settings.ini
