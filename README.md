@@ -69,7 +69,8 @@ pacman -S mingw-w64-i686-gcc make
 make            # build/DPDUPassthru.dll + build/DPDUConfig.exe
 make test       # 14 unit tests
 make stage      # copy binaries into installer/ (for packaging)
-make install    # stage + run elevated installer (UAC prompt)
+make release_pkg # D-PDU_Passthru_<branch>.zip with all release files
+make install    # launch Install-DPDUPassthru.exe (GUI)
 ```
 
 `ARCH=64 make` builds a 64-bit DLL for testing only — Tech2Win cannot load it.

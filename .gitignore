@@ -1,5 +1,6 @@
 # Build artifacts
 build/
+D-PDU_Passthru_*.zip
 **/*.o
 **/Debug/
 **/Release/

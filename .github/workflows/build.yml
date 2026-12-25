@@ -48,7 +48,5 @@ jobs:
     - name: Stage installer files
       run: make stage BUILD_VERSION="$BUILD_VERSION"
 
-    - name: Create Zip Archive
-      shell: pwsh
-      run: |
-        Compress-Archive -Path installer/DPDUPassthru.dll, installer/DPDUConfig.exe, installer/Install-DPDUPassthru.exe, installer/pdu_api_root.xml, installer/DPDUPassthru.ini, installer/pdu.reg -DestinationPath dpdu-passthru-${{ env.BUILD_VERSION }}.zip
+    - name: Create Release Package
+      run: make release_pkg BUILD_VERSION="$BUILD_VERSION"

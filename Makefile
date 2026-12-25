@@ -44,7 +44,16 @@ TOOLS_SRC := installer/Install-DPDUPassthru.cpp
 TOOLS_RC := installer/Install-DPDUPassthru.rc
 TOOLS_RES := $(BUILD_DIR)/Install-DPDUPassthru.res.o
 
-.PHONY: all test stage install clean
+GIT_BRANCH := $(shell git rev-parse --abbrev-ref HEAD 2>/dev/null | tr '/\\ ' '___')
+ifeq ($(GIT_BRANCH),)
+GIT_BRANCH := unknown
+endif
+RELEASE_ZIP := D-PDU_Passthru_$(GIT_BRANCH).zip
+RELEASE_FILES := DPDUPassthru.dll DPDUConfig.exe Install-DPDUPassthru.exe pdu_api_root.xml DPDUPassthru.ini pdu.reg
+WIN_TAR := $(shell cygpath -m /c/Windows/System32/tar.exe 2>/dev/null || echo C:/Windows/System32/tar.exe)
+ZIP_PATH := $(shell cygpath -m $(RELEASE_ZIP) 2>/dev/null || echo $(RELEASE_ZIP))
+
+.PHONY: all test stage install release_pkg package dist clean
 
 all: $(TARGET) $(CONFIG_TARGET) $(TOOLS_TARGET)
 
@@ -90,6 +99,10 @@ test: $(TEST_TARGET)
 # Use `make install INSTALL_ARGS=install` for the direct elevated CLI install.
 install: stage
 	./installer/Install-DPDUPassthru.exe $(INSTALL_ARGS)
+
+# Build the release zip (Windows' built-in bsdtar; no PowerShell/7-Zip needed).
+release_pkg package dist: stage
+	$(WIN_TAR) -a -cf "$(ZIP_PATH)" -C installer $(RELEASE_FILES)
 
 clean:
 	rm -rf $(BUILD_DIR)
