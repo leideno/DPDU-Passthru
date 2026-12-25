@@ -688,7 +688,8 @@ T_PDU_ERROR __stdcall PDUCreateComLogicalLink(UNUM32 hMod, PDU_RSC_DATA* pRscDat
 		std::lock_guard<std::mutex> lock(g_apiLock);
 		idx = m_nextCllHandle++;
 	}
-	auto cll = std::make_shared<ComLogicalLink>(hMod, idx, m_deviceID, protocol, pCllTag, rawMode);
+	auto cll = std::make_shared<ComLogicalLink>(hMod, idx, m_deviceID, protocol, pCllTag, rawMode,
+		pRscData->pDLCPinData, pRscData->NumPinData);
 	cll->RegisterEventCallback(&DispatchPduEvent);
 	{
 		std::lock_guard<std::mutex> lock(g_apiLock);

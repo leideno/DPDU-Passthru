@@ -10,6 +10,7 @@
 #include <memory>
 #include <map>
 #include <string>
+#include <vector>
 #include <atomic>
 
 enum Protocol
@@ -25,7 +26,8 @@ class ComLogicalLink
 {
 public:
 	ComLogicalLink(UNUM32 hMod, UNUM32 hCLL, unsigned long deviceID, enum Protocol protocol,
-		void* pCllTag = nullptr, bool rawMode = false);
+		void* pCllTag = nullptr, bool rawMode = false,
+		const PDU_PIN_DATA* pPins = nullptr, UNUM32 numPins = 0);
 	~ComLogicalLink();
 
 	long Connect();
@@ -113,6 +115,9 @@ private:
 	std::atomic<T_PDU_ERR_EVT> m_lastError;
 
 	Protocol m_protocol;
+	std::vector<PDU_PIN_DATA> m_pins;
+	unsigned long m_j1962Pins;
+	bool m_usePinSelect;
 
 	// J2534 specific
 	unsigned long m_deviceID;

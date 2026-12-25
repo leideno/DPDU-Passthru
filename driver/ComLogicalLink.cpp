@@ -46,7 +46,7 @@ namespace
 }
 
 ComLogicalLink::ComLogicalLink(UNUM32 hMod, UNUM32 hCLL, unsigned long deviceID, enum Protocol protocol,
-	void* pCllTag, bool rawMode) :
+	void* pCllTag, bool rawMode, const PDU_PIN_DATA* pPins, UNUM32 numPins) :
 	m_eventCallbackFnc(nullptr),
 	m_running(false),
 	m_eventQueueLimit(0),
@@ -61,10 +61,62 @@ ComLogicalLink::ComLogicalLink(UNUM32 hMod, UNUM32 hCLL, unsigned long deviceID,
 	m_status(PDU_CLLST_OFFLINE),
 	m_lastError(PDU_ERR_EVT_NOERROR),
 	m_protocol(protocol),
+	m_j1962Pins(0),
+	m_usePinSelect(false),
 	m_deviceID(deviceID),
 	m_protocolID(0),
 	m_channelID(0)
 {
+	if (pPins != nullptr && numPins > 0)
+	{
+		m_pins.assign(pPins, pPins + numPins);
+	}
+
+	// ISO 22900-2 PINTYPE values observed from Tech2Win:
+	// 0x50 = HI, 0x51 = LOW, 0x55 = SINGLE.
+	UNUM32 hiPin = 0, loPin = 0, singlePin = 0;
+	for (const auto& pin : m_pins)
+	{
+		if (pin.DLCPinTypeId == 0x50)
+		{
+			hiPin = pin.DLCPinNumber;
+		}
+		else if (pin.DLCPinTypeId == 0x51)
+		{
+			loPin = pin.DLCPinNumber;
+		}
+		else if (pin.DLCPinTypeId == 0x55)
+		{
+			singlePin = pin.DLCPinNumber;
+		}
+	}
+
+	if (m_protocol == CLL_CAN || m_protocol == CLL_ISO15765)
+	{
+		if (singlePin != 0)
+		{
+			// Single-wire CAN (e.g. pin 1 / GMLAN).
+			m_j1962Pins = (singlePin << 8);
+			m_usePinSelect = true;
+		}
+		else if (hiPin != 0 && loPin != 0)
+		{
+			// Dual-wire CAN on arbitrary pin pair (6/14, 3/11, 12/13, ...).
+			m_j1962Pins = (hiPin << 8) | loPin;
+			m_usePinSelect = true;
+		}
+	}
+	else if (m_protocol == CLL_ISO14230 || m_protocol == CLL_ISO9141 || m_protocol == CLL_KW82)
+	{
+		// K-Line on a non-default pin (default J2534-1 K-line is pin 7).
+		UNUM32 kPin = m_pins.empty() ? 0 : m_pins.front().DLCPinNumber;
+		if (kPin != 0 && kPin != 7)
+		{
+			m_j1962Pins = (kPin << 8);
+			m_usePinSelect = true;
+		}
+	}
+
 	switch (protocol)
 	{
 	case CLL_ISO14230:
@@ -253,31 +305,93 @@ long ComLogicalLink::Connect()
 		baud = GetParam(m_activeComParams, "CP_Baudrate", defBaud);
 	}
 
-	long ret = STATUS_NOERROR;
-	switch (m_protocol)
+	auto connectChannel = [&](bool usePinSelect) -> long
 	{
-	case CLL_ISO14230:
-		ret = _PassThruConnect(m_deviceID, m_protocolID, ISO9141_NO_CHECKSUM, baud, &m_channelID);
-		break;
-	case CLL_ISO9141:
-		ret = _PassThruConnect(m_deviceID, m_protocolID, ISO9141_NO_CHECKSUM, baud, &m_channelID);
-		break;
-	case CLL_KW82:
-		ret = _PassThruConnect(m_deviceID, m_protocolID, ISO9141_NO_CHECKSUM, baud, &m_channelID);
-		break;
-	case CLL_CAN:
-		ret = _PassThruConnect(m_deviceID, m_protocolID, CAN_ID_BOTH, baud, &m_channelID);
-		break;
-	case CLL_ISO15765:
-		ret = _PassThruConnect(m_deviceID, m_protocolID, CAN_ID_BOTH, baud, &m_channelID);
-		if (ret == STATUS_NOERROR)
+		unsigned long proto = m_protocolID;
+		unsigned long flags = 0;
+
+		switch (m_protocol)
+		{
+		case CLL_ISO14230:
+		case CLL_ISO9141:
+		case CLL_KW82:
+			proto = (usePinSelect && m_j1962Pins != 0)
+				? ((m_protocol == CLL_ISO14230) ? ISO14230_PS : ISO9141_PS)
+				: m_protocolID;
+			flags = ISO9141_NO_CHECKSUM;
+			break;
+		case CLL_CAN:
+		case CLL_ISO15765:
+			if (usePinSelect && m_j1962Pins != 0)
+			{
+				bool singleWire = ((m_j1962Pins & 0xFF00) != 0) && ((m_j1962Pins & 0x00FF) == 0);
+				if (m_protocol == CLL_ISO15765)
+				{
+					proto = singleWire ? SW_ISO15765_PS : ISO15765_PS;
+				}
+				else
+				{
+					proto = singleWire ? SW_CAN_PS : CAN_PS;
+				}
+				flags = 0;
+			}
+			else
+			{
+				proto = m_protocolID;
+				flags = CAN_ID_BOTH;
+			}
+			break;
+		default:
+			return ERR_INVALID_PROTOCOL_ID;
+		}
+
+		long r = _PassThruConnect(m_deviceID, proto, flags, baud, &m_channelID);
+		if (r != STATUS_NOERROR)
+		{
+			return r;
+		}
+
+		// J2534-2 pin selection: J1962_PINS = (primary pin << 8) | secondary pin.
+		if (usePinSelect && m_j1962Pins != 0)
+		{
+			SCONFIG cfg = { J1962_PINS, m_j1962Pins };
+			SCONFIG_LIST configList = { 1, &cfg };
+			r = _PassThruIoctl(m_channelID, SET_CONFIG, &configList, nullptr);
+			if (r != STATUS_NOERROR)
+			{
+				char err[256] = { 0 };
+				if (_PassThruGetLastError != nullptr)
+				{
+					_PassThruGetLastError(err);
+				}
+				LOGGER.logWarn("ComLogicalLink/Connect", "SET_CONFIG J1962_PINS=0x%04x failed %u, %s", m_j1962Pins, r, err);
+				_PassThruDisconnect(m_channelID);
+				m_channelID = 0;
+				return r;
+			}
+			LOGGER.logInfo("ComLogicalLink/Connect", "J2534-2 pin config: J1962_PINS=0x%04x, ProtocolID=0x%x", m_j1962Pins, proto);
+		}
+
+		if (m_protocol == CLL_ISO15765)
 		{
 			SetupIso15765();
 		}
-		break;
-	default:
-		ret = ERR_INVALID_PROTOCOL_ID;
-		break;
+		return STATUS_NOERROR;
+	};
+
+	long ret = ERR_FAILED;
+	if (m_usePinSelect)
+	{
+		ret = connectChannel(true);
+		if (ret != STATUS_NOERROR)
+		{
+			LOGGER.logWarn("ComLogicalLink/Connect", "J2534-2 pin selection failed (%u), falling back to default pins", ret);
+			ret = connectChannel(false);
+		}
+	}
+	else
+	{
+		ret = connectChannel(false);
 	}
 
 	if (ret != STATUS_NOERROR)

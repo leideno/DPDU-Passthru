@@ -741,6 +741,39 @@ bool TestApiComLogicalLinkLifecycle()
     return !g_testFailed;
 }
 
+// Test J2534-2 J1962_PINS pin selection from D-PDU pin data
+bool TestJ2534PinSelection()
+{
+    std::cout << "\n=== Test J2534-2 Pin Selection ===" << std::endl;
+    g_testFailed = false;
+
+    SetupMockJ2534();
+    unsigned long deviceID = 0;
+    MockPassThruOpen(nullptr, &deviceID);
+
+    PDU_PIN_DATA canPins[] = { { 3, 0x50 }, { 11, 0x51 } }; // CAN_H pin 3, CAN_L pin 11
+    ComLogicalLink cll(1, 1, deviceID, CLL_ISO15765, nullptr, true, canPins, 2);
+    TEST_ASSERT_EQ(cll.Connect(), STATUS_NOERROR, "J2534-2 CAN_PS connect succeeds");
+
+    unsigned long channelID = g_mockDevice->channels.begin()->first;
+    TEST_ASSERT_EQ(g_mockDevice->channels[channelID]->protocolID, (unsigned long)ISO15765_PS, "ISO15765_PS protocol used");
+    TEST_ASSERT_EQ(g_mockDevice->channels[channelID]->config[J1962_PINS], (unsigned long)0x030B, "J1962_PINS = 0x030B (3/11)");
+    cll.Disconnect();
+
+    SetupMockJ2534();
+    MockPassThruOpen(nullptr, &deviceID);
+    PDU_PIN_DATA swPin[] = { { 1, 0x55 } }; // Single-wire CAN on pin 1
+    ComLogicalLink swCll(1, 2, deviceID, CLL_ISO15765, nullptr, true, swPin, 1);
+    TEST_ASSERT_EQ(swCll.Connect(), STATUS_NOERROR, "J2534-2 SW_ISO15765_PS connect succeeds");
+
+    channelID = g_mockDevice->channels.begin()->first;
+    TEST_ASSERT_EQ(g_mockDevice->channels[channelID]->protocolID, (unsigned long)SW_ISO15765_PS, "SW_ISO15765_PS protocol used");
+    TEST_ASSERT_EQ(g_mockDevice->channels[channelID]->config[J1962_PINS], (unsigned long)0x0100, "J1962_PINS = 0x0100 (SWCAN pin 1)");
+    swCll.Disconnect();
+
+    return !g_testFailed;
+}
+
 // Main test runner
 int main()
 {
@@ -787,6 +820,7 @@ int main()
     };
     
     runTest(simpleTest, "Simple Test");
+    runTest(TestJ2534PinSelection, "J2534-2 Pin Selection");
     runTest(TestApiComLogicalLinkLifecycle, "API ComLogicalLink Lifecycle");
     runTest(TestNullControlData, "Null Control Data");
     runTest(TestControlDataDeepCopy, "Control Data Deep Copy");
