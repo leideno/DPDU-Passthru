@@ -1,5 +1,5 @@
 # Updates the D-PDU API root description file without clobbering other entries.
-# Backs up the existing file first, then appends (or replaces) the DPDU_J2534 entry.
+# Backs up the existing file first, then appends (or replaces) the DPDU_PASSTHRU entry.
 param(
     [string]$Template = (Join-Path $PSScriptRoot 'pdu_api_root.xml'),
     [string]$Target   = 'C:\Program Files (x86)\D-PDU API\pdu_api_root.xml'
@@ -41,11 +41,11 @@ if ($root.Name -ne 'MVCI_PDU_API_ROOT') {
     throw "Unexpected root element '$($root.Name)' in '$Target'."
 }
 
-# Avoid duplicate entries when reinstalling: replace our own entry in place/remove it.
+# Avoid duplicate/stale entries when reinstalling (including the old DPDU_J2534 short name).
 $existingEntries = @($root.SelectNodes('MVCI_PDU_API'))
 foreach ($node in $existingEntries) {
     $nameNode = $node.SelectSingleNode('SHORT_NAME')
-    if ($null -ne $nameNode -and $nameNode.InnerText -eq $shortName) {
+    if ($null -ne $nameNode -and ($nameNode.InnerText -eq $shortName -or $nameNode.InnerText -eq 'DPDU_J2534')) {
         [void]$root.RemoveChild($node)
     }
 }

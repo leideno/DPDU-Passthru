@@ -1,7 +1,7 @@
 # Creates a desktop shortcut to the D-PDU Passthru configuration utility.
 $ErrorActionPreference = 'Stop'
 
-$target = 'C:\Program Files (x86)\dpdu_j2534\ConfigApp.exe'
+$target = 'C:\Program Files (x86)\D-PDU Passthru\ConfigApp.exe'
 $desktop = [Environment]::GetFolderPath('Desktop')
 if (-not (Test-Path -LiteralPath $target)) {
     Write-Host "Config tool not found at $target; skipping desktop shortcut."

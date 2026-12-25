@@ -2,7 +2,7 @@
 
 pushd %~dp0
 
-if not exist "C:\Program Files (x86)\dpdu_j2534" mkdir "C:\Program Files (x86)\dpdu_j2534"
+if not exist "C:\Program Files (x86)\D-PDU Passthru" mkdir "C:\Program Files (x86)\D-PDU Passthru"
 if not exist "C:\Program Files (x86)\D-PDU API" mkdir "C:\Program Files (x86)\D-PDU API"
 
 echo "Copying files"
@@ -13,7 +13,7 @@ if errorlevel 1 (
 	exit
 )
 
-xcopy /s/y "driver.dll" "C:\Program Files (x86)\dpdu_j2534"
+xcopy /s/y "driver.dll" "C:\Program Files (x86)\D-PDU Passthru"
 if errorlevel 1 (
 	echo Error copying driver.dll
 	pause

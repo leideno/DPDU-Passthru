@@ -1,63 +1,87 @@
-# dpdu-passthru
-D-PDU API driver for J2534 compatible devices. Currently supports only GM Tech2Win software.
+# D-PDU Passthru
 
-# Currently working
-* Any J2534 compatible interface with K-Line support (pin 7)
-* Tested with:
-  * XHorse Mini-VCI J2534
-  * Mongoose Pro JLR
-  * Mongoose Pro GM II
-  * Scanmatik 2 Pro
-  * Mongoose adapters are recommended
-* Tech2Win
-  * Saab OG9-5 with K-Line diagnostics (pre-2006 year models).
-  * Saab OG9-3 2002
-  * NOTE: The pins 7 and 8 of the DLC need to be shorted in order to access all diagnostic units in Saab OG9-5/OG9-3
-* Protocols
-  * ISO14230: Almost all Saab OG9-5/OG9-3 modules use this protocol
-  * KW82: OG9-3 and old OG9-5 (pre MY2000?) SRS modules use this protocol
-    * NOTE: So far tested only with OG9-3 2002 and Mongoose Pro JLR. XHorse Mini-VCI does not work. 
+A 32-bit **ISO 22900-2 (D-PDU API)** to **SAE J2534** shim. It lets D-PDU diagnostic applications talk to J2534-compatible pass-thru interfaces by implementing the D-PDU API in a standalone `driver.dll` with no vendor D-PDU installation required.
 
-# Todo
-* Test more with real cars
-* Find out why Saab 9-5 post-2006 fails communication with DICE through the K-Line 
-* ISO15765 / CAN support
+The primary validated host is **GM Tech2Win** (Saab OG9-5 / OG9-3), but the implementation follows ISO 22900-2 and SAE J2534-1/-2 rather than hard-coding Tech2Win behaviour.
 
-# Known issues
-* T2Win will sometimes freeze if several T2Win menus are accessed in one session. There is no known workaround other than restarting T2Win each time when different menus are accessed.
+## Status
 
-# Instructions
-## Prerequisities
-* No Visual Studio installation required (MinGW-w64 builds a self-contained DLL with no extra runtime dependencies).
+| Area | State |
+|---|---|
+| D-PDU API (29 exports) | Implemented: construct/destruct, modules, resources, CLLs, ComParams (active/working buffers), CoPs, event queue/callbacks, IOCTLs |
+| K-Line / ISO14230 / ISO9141 / KW82 | Working with Tech2Win on real vehicles (Fast Init, Five-Baud Init, tester-present workarounds) |
+| CAN / ISO15765 / Single-Wire CAN | Implemented with J2534-2 pin selection; real-hardware validation in progress |
+| J2534-2 pin selection (`_PS` + `J1962_PINS`) | Implemented for dual-wire CAN (6/14, 3/11, 12/13, …), SWCAN (pin 1) and non-default K-Line pins; falls back to J2534-1 defaults |
+| Trace & config tools | Dedicated trace window with error/warning highlighting, CSV/JSON export, abortable auto-close; GUI settings editor with desktop shortcut |
+| Not implemented | `UniqueRespIdTable`, DoIP, J1850/SCI, CAN FD, strict P1/P2/P3 timing enforcement, shipping MDF/CDF XML files |
+
+J2534 implementations differ in which protocols, filters and pin mappings they support; the trace log reports any rejected J2534 call along with the driver's error text.
+
+## Supported interfaces
+
+Any 32-bit J2534 interface with K-Line (pin 7) support; J2534-2 `_PS` pin-switching is used when available. Tested with:
+
+* Mongoose Pro GM II / Mongoose Pro JLR (recommended)
+* Scanmatik SM2 Pro / SM3 (`J1962_PINS` pin switching supported)
+* XHorse Mini-VCI J2534
+
+> **32-bit only:** Tech2Win and J2534 pass-thru drivers are 32-bit, so the shim must be built as a 32-bit DLL even on 64-bit Windows.
 
 ## Install
-1. Dowload latest release: https://github.com/JohnJocke/dpdu-passthru/releases
-1. Unzip package and run install.bat as administrator
+
+1. Download a release zip or build locally (see below).
+2. Run `installer/install.bat` as Administrator (or `make install`, which elevates automatically).
+
+The installer:
+* Installs `driver.dll` and `ConfigApp.exe` to `C:\Program Files (x86)\D-PDU Passthru`.
+* Appends/updates the `DPDU_PASSTHRU` entry in `C:\Program Files (x86)\D-PDU API\pdu_api_root.xml` **with a timestamped backup**, preserving other vendors' entries and removing stale `DPDU_J2534` entries.
+* Sets `HKLM\SOFTWARE\WOW6432Node\D-PDU API\Root File`.
+* Creates a default `C:\Users\Public\dpdu_settings.ini` only if none exists (your settings are preserved on upgrades).
+* Creates a **D-PDU Passthru Config** desktop shortcut.
+
+To uninstall, delete the install directory, remove the `DPDU_PASSTHRU` entry from `pdu_api_root.xml` (using a backup), and delete the desktop shortcut.
 
 ## Configuration
-* Installer uses recommended settings for Saab OG9-5/OG9-3
-* Settings file can be found from C:\Users\Public\dpdu_settings.ini
-*  Settings:
-   * DisableTesterpresent: Set to 1 to disable sending testerpresent messages to the ECU
-   * FixTesterpresentDestination: Set to 1 if D-PDU host sends testerpresent messages to wrong destination
-   * AutoRestartComm: Set to 1 to automatically restart communication to correct destination
-    
+
+Settings live in `C:\Users\Public\dpdu_settings.ini` and can be edited with the **D-PDU Passthru Config** desktop utility:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `DisableTesterpresent` | `0` | `1` = simulate tester-present responses locally instead of sending them to the ECU |
+| `FixTesterpresentDestination` | `1` | `1` = redirect tester-present messages to the active ECU address |
+| `AutoRestartComm` | `1` | `1` = restart communication automatically when the destination address changes |
+| `ShowDebugWindow` | `1` | Show the trace window |
+| `DebugTrafficEnabled` | `0` | `1` = also log raw RX/TX hex to `dpdu_activity.log` |
+| `TraceCloseTimeout` | `10` | Seconds the trace window stays open after the D-PDU session ends; `0` = keep open; click the window or press a key to cancel the countdown |
+
+### Trace window
+* Errors are prefixed with a red **✗**, warnings with an orange **✓**.
+* **Export CSV** / **Export JSON** save the structured trace (`timestamp, level, message`) from `C:\Users\Public`; **Clear** empties the view.
+* Full activity log: `C:\Users\Public\dpdu_activity.log`.
+* Vehicle notes: on Saab OG9-5 / OG9-3, DLC pins **7 and 8 must be shorted** to reach all diagnostic modules.
+
 ## Build
-Requires a C++20 compiler; MinGW-w64 (32-bit) is the default and recommended toolchain because
-Tech2Win and J2534 interfaces are 32-bit.
 
-1. Install MSYS2 and the 32-bit MinGW toolchain:
-   `pacman -S mingw-w64-i686-gcc make`
-2. From the repository root (in the MSYS2 MINGW32 shell):
-   * `make` — builds `build/driver.dll` and `build/ConfigApp.exe` (settings editor)
-   * `make test` — builds and runs the unit tests
-   * `make stage` — copies `build/driver.dll` and `build/ConfigApp.exe` to `installer/` (for packaging)
-   * `make install` — stages the files, then runs the elevated installer (UAC prompt) to install the driver, update the D-PDU root XML with a backup, and create a desktop shortcut to the config tool
-3. Alternatively, run `installer/install.bat` as administrator directly.
+No Visual Studio installation is required. MinGW-w64 i686 is the default toolchain and produces a self-contained DLL (C/C++ runtime linked statically; only Windows system DLL dependencies).
 
-CMake is also provided as an alternative:
-`cmake -S . -B build -A Win32 && cmake --build build --config Release` (MSVC Build Tools)
-or `cmake -S . -B build -G "MinGW Makefiles"` in the MINGW32 shell.
-Use `ARCH=64 make` (or a 64-bit CMake generator) only for testing; Tech2Win requires a 32-bit DLL.
+```bash
+# MSYS2 MinGW 32-bit shell
+pacman -S mingw-w64-i686-gcc make
+make            # build/driver.dll + build/ConfigApp.exe
+make test       # 14 unit tests
+make stage      # copy binaries into installer/ (for packaging)
+make install    # stage + run elevated installer (UAC prompt)
+```
 
+`ARCH=64 make` builds a 64-bit DLL for testing only — Tech2Win cannot load it.
 
+CMake is also available as an alternative:
+```
+cmake -S . -B build -A Win32 && cmake --build build --config Release   # MSVC Build Tools
+cmake -S . -B build -G "MinGW Makefiles"                              # MSYS2 MINGW32
+```
+
+## Known issues
+
+* Some J2534 drivers (and certain ECU/power wiring setups) may reject non-default pin pairs even with `J1962_PINS`; check `dpdu_activity.log` for the driver's exact error text.
+* Tech2Win can still freeze if several menus are opened in rapid succession in one session; restarting Tech2Win resolves it.
